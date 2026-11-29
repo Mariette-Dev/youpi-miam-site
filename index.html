@@ -40,9 +40,19 @@ a{touch-action:manipulation;-webkit-tap-highlight-color:rgba(217,184,102,.25)}
 #go span{background:var(--gold);color:var(--ink);font-weight:600;font-size:15px;padding:12px 20px;border-radius:999px}
 body.go #go{display:flex}
 </style>
+<!-- nouveau --><style>
+#nouveau{display:flex;gap:10px;align-items:flex-start;background:#fff8e6;color:var(--ink);border:1px solid var(--gold);border-radius:12px;padding:10px 10px 10px 14px;font-size:14px;line-height:1.45}
+#nouveau b{background:#c0392b;color:#fff;font-size:11px;letter-spacing:.06em;padding:3px 8px;border-radius:999px;margin-right:6px;white-space:nowrap}
+#nouveau a{color:inherit;font-weight:700}
+#nouveau button{flex:none;margin-left:auto;border:0;background:transparent;color:var(--ink);font-size:22px;line-height:1;width:36px;height:36px;border-radius:999px;cursor:pointer;touch-action:manipulation}
+#nouveau button:focus-visible{outline:2px solid var(--gold)}
+#nouveau[hidden]{display:none}
+</style><!-- /nouveau -->
 </head><body>
 <nav class="site" aria-label="Youpi Miam"><div><a href="./" aria-current="page">Nos produits</a><a href="commander/">Commander</a><a href="https://club.youpimiam.com">Mon espace</a></div></nav>
 <main class="wrap">
+ <!-- nouveau --><div id="nouveau" role="status" data-v="2026-11-29"><p style="margin:0"><b>NOUVEAU</b>Le formulaire vous guide maintenant pas à pas, à l'écrit et à la voix, jusqu'à votre commande. Et vous pouvez payer l'acompte directement avec Wave. <a href="commander/">Essayer le formulaire</a></p><button type="button" aria-label="Fermer">×</button></div>
+<script>(function(){var n=document.getElementById('nouveau'),k='ym-nouveau-'+n.dataset.v;try{if(localStorage.getItem(k))n.hidden=true}catch(e){}n.querySelector('button').onclick=function(){n.hidden=true;try{localStorage.setItem(k,'1')}catch(e){}}})()</script><!-- /nouveau -->
  <h1>Nos produits</h1>
  <p class="lead">Mises en bouche d'exception · Abidjan · Prix au 23 novembre 2026</p>
  <p class="astuce">👆 Touchez un produit pour le commander</p>
