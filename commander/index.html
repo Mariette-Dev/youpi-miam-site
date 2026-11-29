@@ -2620,7 +2620,8 @@ document.addEventListener("click", e => { if (e.target.closest(".slot")) { $("sl
 // une bulle « Étape X sur N » sur le champ à remplir, une jauge en haut, passage au champ suivant
 // (Entrée, choix d'une liste, créneau, numéro complet) et « Il manque juste… » avant l'envoi.
 const GUIDE = [
-  {voix: "Choisissez vos produits. Ouvrez une catégorie, puis touchez plus sous les produits que vous voulez.", txt: "vos produits", court: "les produits", el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
+  {voix: "Choisissez vos produits. Si vous hésitez, touchez : Besoin d'aide pour choisir. Indiquez votre nombre d'invités, et nous vous proposons un assortiment. Sinon, ouvrez une catégorie, puis touchez plus sous les produits que vous voulez.", txt: "vos produits", court: "les produits", el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
+  {voix: "Choisissez le type d'événement : anniversaire, mariage, baptême, réunion…", txt: "le type d'événement", court: "l'événement", option: true, el: () => $("evt"), ok: () => !!$("evt").value},
   {voix: "Choisissez le jour, dans le calendrier.", txt: "le jour", court: "le jour", el: () => document.querySelector(".cal"), ok: () => !!$("date").value},
   {voix: "Choisissez l'heure, en touchant un créneau.", txt: "le créneau (l'heure)", court: "le créneau", el: () => $("slots"), ok: () => !!$("heure").value},
   {voix: "Choisissez votre commune.", txt: "votre commune", court: "la commune", el: () => $("commune"), ok: () => !!$("commune").value, skip: () => radio("mode") !== "Livraison"},
@@ -2664,7 +2665,7 @@ function majGuide() {
       gBulle.remove(); gCible = null;
     }
     if ($("bEtape")) $("bEtape").textContent = gTexteBarre();
-    const manq = act.filter(s => !s.ok()), gm = $("gManque");
+    const manq = act.filter(s => !s.ok() && !s.option), gm = $("gManque");
     if (gm) {
       gm.hidden = !manq.length || manq.length > 3 || faits === 0;
       gm.innerHTML = "";
@@ -2683,29 +2684,30 @@ let voixOn = true, voixPartie = false, gDit = undefined, voixFr = null;
 try { voixOn = localStorage.getItem("ymVoix") !== "0"; } catch (e) {}
 function choisirVoix() { try { const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang)); voixFr = v.find(x => /fr[-_]FR/i.test(x.lang)) || v[0] || null; } catch (e) {} }
 if (VOIX_OK) { choisirVoix(); try { speechSynthesis.addEventListener("voiceschanged", choisirVoix); } catch (e) {} }
-function parler(t) {
-  if (!VOIX_OK || !voixOn || !voixPartie || proActif || document.body.classList.contains("recap") || !$("f")) return;
+const VOIX_FIN = "C'est tout bon. Choisissez maintenant comment vous payez l'acompte : Orange Money, Wave, espèces ou virement. Puis touchez le bouton Envoyer, en bas.";
+function parler(t, fin) {
+  if (!VOIX_OK || !voixOn || !voixPartie || proActif || (!fin && (document.body.classList.contains("recap") || !$("f")))) return;
   try {
-    const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; if (voixFr) u.voice = voixFr; u.rate = 0.95;
+    const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; if (voixFr) u.voice = voixFr; u.rate = 0.82;
     const go = () => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) {} };
     // Chrome avale parfois une phrase lancée juste après cancel() : petite pause dans ce cas.
     if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 80); } else go();
   } catch (e) {}
 }
-function gDire(s) { const cle = s ? s.voix : "fin"; if (cle === gDit) return; gDit = cle; if (!voixPartie) return; parler(s ? s.voix : "C'est tout bon. Vérifiez votre commande, puis touchez le bouton Envoyer, en bas."); }
+function gDire(s) { const cle = s ? s.voix : "fin"; if (cle === gDit) return; gDit = cle; if (!voixPartie) return; setTimeout(() => { if (gDit === cle) parler(s ? s.voix : VOIX_FIN); }, 1300); }
 function majBoutonVoix() { const b = $("gVoix"); if (!b) return; b.hidden = !VOIX_OK; if ($("voixGo")) $("voixGo").hidden = !VOIX_OK || (voixPartie && voixOn); if ($("voixNon")) $("voixNon").hidden = VOIX_OK; b.setAttribute("aria-pressed", voixOn ? "true" : "false"); b.textContent = voixOn ? "🔊 Voix" : "🔇 Voix"; b.setAttribute("aria-label", voixOn ? "Couper la voix" : "Remettre la voix"); }
 majBoutonVoix();
 function voixBienvenue(surChoix) {
   if (voixPartie || !VOIX_OK || $("mainZone").hidden) return;
   voixPartie = true; majBoutonVoix();
   const act = gActifs(), pr = act.find(s => !s.ok()); gDit = pr ? pr.voix : "fin";
-  parler("Bienvenue sur le formulaire de Youpi Miam. Nous allons vous guider. " + (!pr ? "" : surChoix === true ? pr.voix : "Si vous commandez pour vous, touchez : Un particulier. Pour une entreprise, touchez : Une entreprise. Ensuite, " + pr.voix.charAt(0).toLowerCase() + pr.voix.slice(1)));
+  parler("Bienvenue sur le formulaire de Youpi Miam. Nous allons vous guider. " + (surChoix === true ? (pr ? pr.voix : VOIX_FIN) : "Pour commencer, si vous commandez pour vous, touchez : Un particulier. Pour une entreprise, touchez : Une entreprise."));
 }
 // Sur téléphone, le son n'est autorisé qu'à la fin du toucher : on écoute « click », pas « pointerdown ».
 document.addEventListener("click", e => { if (!e.target.closest("#gVoix,#voixGo,.accueilVoix")) voixBienvenue(!!e.target.closest(".pourQui")); }, {capture: true});
 $("voixGo").addEventListener("click", () => {
   voixOn = true; try { localStorage.setItem("ymVoix", "1"); } catch (e) {}
-  if (!voixPartie) voixBienvenue(); else { const pr = gActifs().find(s => !s.ok()); parler(pr ? pr.voix : "C'est tout bon. Vérifiez votre commande, puis touchez le bouton Envoyer, en bas."); }
+  if (!voixPartie) voixBienvenue(); else { const pr = gActifs().find(s => !s.ok()); parler(pr ? pr.voix : VOIX_FIN); }
   majBoutonVoix();
 });
 document.addEventListener("keydown", () => voixBienvenue(), {capture: true, once: true});
@@ -2714,12 +2716,12 @@ $("gVoix").addEventListener("click", () => {
   majBoutonVoix();
   if (!voixOn) { try { speechSynthesis.cancel(); } catch (e) {} return; }
   if (!voixPartie) { voixBienvenue(); return; }
-  const pr = gActifs().find(s => !s.ok()); parler(pr ? pr.voix : "C'est tout bon. Vérifiez votre commande, puis touchez le bouton Envoyer, en bas.");
+  const pr = gActifs().find(s => !s.ok()); parler(pr ? pr.voix : VOIX_FIN);
 });
-document.querySelectorAll('input[name="typeClient"]').forEach(r => r.addEventListener("change", () => {
+document.querySelectorAll('.pourQui label').forEach(l => l.addEventListener("click", () => setTimeout(() => {
   const pr = gActifs().find(s => !s.ok());
-  parler((radio("typeClient") === "Entreprise" ? "Entreprise, c'est noté. " : "Particulier, c'est noté. ") + (pr ? pr.voix : ""));
-}));
+  parler((radio("typeClient") === "Entreprise" ? "Entreprise, c'est noté. " : "Particulier, c'est noté. ") + (pr ? pr.voix : VOIX_FIN));
+}, 60)));
 // Écran d'accueil (29/11/2026, Mariette) : les téléphones interdisent le son avant un toucher.
 // Un seul gros bouton « Commencer » : ce toucher naturel lance la voix de bienvenue.
 function accueilVoix() {
@@ -2746,11 +2748,13 @@ $("gBtn").addEventListener("click", () => { majGuide(); gSuivant(); });
 function gApres(estFait) { setTimeout(() => { try { if (!$("f") || !$("nom")) return; majGuide(); if (estFait()) gSuivant(); } catch (e) {} }, 250); }
 ["quartier", "rue", "nom"].forEach(id => { $(id).setAttribute("enterkeyhint", "next"); $(id).addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if ($(id).value.trim()) gApres(() => true); } }); });
 $("tel").setAttribute("enterkeyhint", "next");
-$("tel").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); gApres(() => GUIDE[7].ok()); } });
+$("tel").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); gApres(() => GUIDE.find(s => s.txt === "votre numéro WhatsApp").ok()); } });
 $("tel").addEventListener("input", () => { const d = $("tel").value.replace(/\D/g, ""); if (d.length === 10 || (d.length === 13 && d.startsWith("225"))) gApres(() => true); });
 $("commune").addEventListener("change", () => { if ($("commune").value) gApres(() => true); });
+$("evt").addEventListener("change", () => { if ($("evt").value) gApres(() => true); });
+$("aideChoix").addEventListener("toggle", () => { if ($("aideChoix").open) { parler("Indiquez votre nombre d'invités. Nous vous proposons plusieurs sélections : touchez Prendre cette sélection, sous celle qui vous plaît. Vous pourrez tout modifier ensuite."); setTimeout(() => { try { $("cInv").focus({preventScroll: true}); } catch (e) {} }, 300); } });
 $("annJ").addEventListener("change", () => { if ($("annJ").value && !$("annM").value) setTimeout(() => { if ($("annM")) $("annM").focus(); }, 200); });
-$("annM").addEventListener("change", () => gApres(() => GUIDE[8].ok()));
+$("annM").addEventListener("change", () => gApres(() => GUIDE.find(s => s.txt === "votre date d'anniversaire").ok()));
 document.addEventListener("click", e => { if (e.target.closest(".slot")) gApres(() => !!$("heure").value); else if (e.target.closest("#prods,.cal,.seg,.lien,.btn")) setTimeout(majGuide, 60); });
 ["input", "change"].forEach(t => $("f").addEventListener(t, () => setTimeout(majGuide, 0)));
 majGuide();
@@ -2855,6 +2859,8 @@ $("f").addEventListener("submit", async e => {
       try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copié"; } catch (x) { b.textContent = b.dataset.copy; }
       setTimeout(() => { b.textContent = old; }, 2500);
     });
+    // Voix (29/11/2026) : annonce l'acompte à payer et comment.
+    setTimeout(() => parler(`Merci, votre commande est prête. Pour la confirmer, ${total ? "payez votre commande" : "payez l'acompte"} de ${fmt(montant)} francs CFA. ${choix === "Wave" && lienWave ? "Touchez le bouton bleu : Payer avec Wave." : choix === "Orange Money" ? "Faites un transfert Orange Money au numéro affiché." : "Payez par Wave ou par Orange Money, comme indiqué à l'écran."} Ensuite, envoyez-nous votre commande et la capture du paiement sur WhatsApp.`, true), 900);
   }
   // Devis A4 en PDF : proposé aux entreprises et aux grands événements.
   const avecPDF = r.typeClient === "Entreprise" || grandEvenement();
