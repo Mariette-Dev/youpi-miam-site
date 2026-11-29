@@ -300,6 +300,8 @@ body.avecBarre{padding-bottom:84px}
 .guide.fini .gBtn{background:var(--ok)}
 .guide .gJauge{height:7px;border-radius:99px;background:var(--line);overflow:hidden}
 .guide .gJauge i{display:block;height:100%;width:0;background:var(--ok);border-radius:99px;transition:width .35s}
+.guide .gVoix{flex:none;border:1.5px solid var(--line);border-radius:99px;background:var(--bg);color:var(--ink);font:800 .85rem var(--body);padding:6px 10px;cursor:pointer}
+.guide .gVoix[aria-pressed="false"]{opacity:.65}
 .gIci{outline:3px solid var(--sun);outline-offset:4px;border-radius:10px}
 .gBulle{display:block;width:fit-content;max-width:100%;font-size:.82rem;font-weight:800;color:var(--warn);background:var(--sun-soft);border-radius:8px;padding:5px 10px;margin:2px 0 8px}
 .gManque{font-weight:700;margin:0 0 8px}.gManque button{margin:2px 4px 2px 0}
@@ -490,7 +492,7 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
           <button type="button" class="btn alt sm" id="proVider">Nouveau client : vider les coordonnées</button>
         </div>
         <div class="modeBar"><span id="modeTxt"></span><button type="button" class="lien" id="modeSwitch"></button></div>
-        <div class="guide" id="guide" role="status" aria-live="polite"><div class="gHaut"><span class="gTxt" id="gTxt"></span><button type="button" class="gBtn" id="gBtn">Suivant</button></div><div class="gJauge" aria-hidden="true"><i id="gJauge"></i></div></div>
+        <div class="guide" id="guide" role="status" aria-live="polite"><div class="gHaut"><span class="gTxt" id="gTxt"></span><button type="button" class="gVoix" id="gVoix" aria-pressed="true" hidden>🔊 Voix</button><button type="button" class="gBtn" id="gBtn">Suivant</button></div><div class="gJauge" aria-hidden="true"><i id="gJauge"></i></div></div>
         <p class="reqNote"><span class="oblig" aria-hidden="true">*</span> Champ obligatoire</p>
           <div class="lab pourQui">Vous commandez pour
             <div class="seg" role="radiogroup">
@@ -2606,15 +2608,15 @@ document.addEventListener("click", e => { if (e.target.closest(".slot")) { $("sl
 // une bulle « Étape X sur N » sur le champ à remplir, une jauge en haut, passage au champ suivant
 // (Entrée, choix d'une liste, créneau, numéro complet) et « Il manque juste… » avant l'envoi.
 const GUIDE = [
-  {txt: "vos produits", court: "les produits", el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
-  {txt: "le jour", court: "le jour", el: () => document.querySelector(".cal"), ok: () => !!$("date").value},
-  {txt: "le créneau (l'heure)", court: "le créneau", el: () => $("slots"), ok: () => !!$("heure").value},
-  {txt: "votre commune", court: "la commune", el: () => $("commune"), ok: () => !!$("commune").value, skip: () => radio("mode") !== "Livraison"},
-  {txt: "votre quartier", court: "le quartier", el: () => $("quartier"), ok: () => !!$("quartier").value.trim(), skip: () => radio("mode") !== "Livraison"},
-  {txt: "votre rue", court: "la rue", el: () => $("rue"), ok: () => !!$("rue").value.trim(), skip: () => radio("mode") !== "Livraison"},
-  {txt: "votre prénom et nom", court: "le nom", el: () => $("nom"), ok: () => !!$("nom").value.trim()},
-  {txt: "votre numéro WhatsApp", court: "le numéro WhatsApp", el: () => $("tel"), ok: () => $("tel").value.replace(/\D/g, "").length >= 8},
-  {txt: "votre date d'anniversaire", court: "l'anniversaire", el: () => $("annJ").value ? $("annM") : $("annJ"), boite: () => $("annivLab"), ok: () => { const a = jourMois($("annJ").value, $("annM").value); return a && a !== "invalide"; }, skip: () => !!(CONNU && CONNU.a)}
+  {voix: "Choisissez vos produits. Ouvrez une catégorie, puis touchez plus sous les produits que vous voulez.", txt: "vos produits", court: "les produits", el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
+  {voix: "Choisissez le jour, dans le calendrier.", txt: "le jour", court: "le jour", el: () => document.querySelector(".cal"), ok: () => !!$("date").value},
+  {voix: "Choisissez l'heure, en touchant un créneau.", txt: "le créneau (l'heure)", court: "le créneau", el: () => $("slots"), ok: () => !!$("heure").value},
+  {voix: "Choisissez votre commune.", txt: "votre commune", court: "la commune", el: () => $("commune"), ok: () => !!$("commune").value, skip: () => radio("mode") !== "Livraison"},
+  {voix: "Écrivez votre quartier.", txt: "votre quartier", court: "le quartier", el: () => $("quartier"), ok: () => !!$("quartier").value.trim(), skip: () => radio("mode") !== "Livraison"},
+  {voix: "Écrivez le nom ou le numéro de votre rue.", txt: "votre rue", court: "la rue", el: () => $("rue"), ok: () => !!$("rue").value.trim(), skip: () => radio("mode") !== "Livraison"},
+  {voix: "Écrivez votre prénom et votre nom.", txt: "votre prénom et nom", court: "le nom", el: () => $("nom"), ok: () => !!$("nom").value.trim()},
+  {voix: "Écrivez votre numéro WhatsApp.", txt: "votre numéro WhatsApp", court: "le numéro WhatsApp", el: () => $("tel"), ok: () => $("tel").value.replace(/\D/g, "").length >= 8},
+  {voix: "Choisissez le jour, puis le mois de votre anniversaire.", txt: "votre date d'anniversaire", court: "l'anniversaire", el: () => $("annJ").value ? $("annM") : $("annJ"), boite: () => $("annivLab"), ok: () => { const a = jourMois($("annJ").value, $("annM").value); return a && a !== "invalide"; }, skip: () => !!(CONNU && CONNU.a)}
 ];
 const gBulle = document.createElement("span"); gBulle.className = "gBulle"; gBulle.id = "gBulle";
 let gCible = null;
@@ -2636,6 +2638,7 @@ function majGuide() {
     $("gJauge").style.width = Math.round(100 * faits / n) + "%";
     $("guide").classList.toggle("fini", !prochain);
     if (gCible) gCible.classList.remove("gIci");
+    gDire(prochain);
     if (prochain) {
       const k = act.indexOf(prochain) + 1;
       $("gTxt").innerHTML = `Étape ${k} sur ${n} · <b>${prochain.txt}</b>`;
@@ -2660,6 +2663,40 @@ function majGuide() {
     }
   } catch (e) {}
 }
+// Guide vocal (29/11/2026, demande de Mariette) : voix française du téléphone. Les navigateurs
+// interdisent le son avant un premier toucher : la bienvenue part donc au premier toucher sur la page.
+// Bouton « Voix » pour couper / remettre (mémorisé sur l'appareil). Jamais en mode équipe.
+const VOIX_OK = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+let voixOn = true, voixPartie = false, gDit = undefined, voixFr = null;
+try { voixOn = localStorage.getItem("ymVoix") !== "0"; } catch (e) {}
+function choisirVoix() { try { const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang)); voixFr = v.find(x => /fr[-_]FR/i.test(x.lang)) || v[0] || null; } catch (e) {} }
+if (VOIX_OK) { choisirVoix(); try { speechSynthesis.addEventListener("voiceschanged", choisirVoix); } catch (e) {} }
+function parler(t) {
+  if (!VOIX_OK || !voixOn || !voixPartie || proActif || document.body.classList.contains("recap") || !$("f")) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; if (voixFr) u.voice = voixFr; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {}
+}
+function gDire(s) { const cle = s ? s.voix : "fin"; if (cle === gDit) return; gDit = cle; if (!voixPartie) return; parler(s ? s.voix : "C'est tout bon. Vérifiez votre commande, puis touchez le bouton Envoyer, en bas."); }
+function majBoutonVoix() { const b = $("gVoix"); if (!b) return; b.hidden = !VOIX_OK; b.setAttribute("aria-pressed", voixOn ? "true" : "false"); b.textContent = voixOn ? "🔊 Voix" : "🔇 Voix"; b.setAttribute("aria-label", voixOn ? "Couper la voix" : "Remettre la voix"); }
+majBoutonVoix();
+function voixBienvenue(surChoix) {
+  if (voixPartie || !VOIX_OK || $("mainZone").hidden) return;
+  voixPartie = true;
+  const act = gActifs(), pr = act.find(s => !s.ok()); gDit = pr ? pr.voix : "fin";
+  parler("Bienvenue sur le formulaire de Youpi Miam. Nous allons vous guider. " + (!pr ? "" : surChoix === true ? pr.voix : "Si vous commandez pour vous, touchez : Un particulier. Pour une entreprise, touchez : Une entreprise. Ensuite, " + pr.voix.charAt(0).toLowerCase() + pr.voix.slice(1)));
+}
+document.addEventListener("pointerdown", e => { if (!e.target.closest("#gVoix")) voixBienvenue(!!e.target.closest(".pourQui")); }, {capture: true});
+document.addEventListener("keydown", () => voixBienvenue(), {capture: true, once: true});
+$("gVoix").addEventListener("click", () => {
+  voixOn = !voixOn; try { localStorage.setItem("ymVoix", voixOn ? "1" : "0"); } catch (e) {}
+  majBoutonVoix();
+  if (!voixOn) { try { speechSynthesis.cancel(); } catch (e) {} return; }
+  if (!voixPartie) { voixBienvenue(); return; }
+  const pr = gActifs().find(s => !s.ok()); parler(pr ? pr.voix : "C'est tout bon. Vérifiez votre commande, puis touchez le bouton Envoyer, en bas.");
+});
+document.querySelectorAll('input[name="typeClient"]').forEach(r => r.addEventListener("change", () => {
+  const pr = gActifs().find(s => !s.ok());
+  parler((radio("typeClient") === "Entreprise" ? "Entreprise, c'est noté. " : "Particulier, c'est noté. ") + (pr ? pr.voix : ""));
+}));
 $("gBtn").addEventListener("click", () => { majGuide(); gSuivant(); });
 // Passage automatique au champ suivant
 function gApres(estFait) { setTimeout(() => { majGuide(); if (estFait()) gSuivant(); }, 250); }
