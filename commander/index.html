@@ -291,6 +291,19 @@ details.plus[open] summary{margin-bottom:10px}
 .etapePill{display:inline-block;font-size:.75rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-left:8px;font-family:var(--body)}
 @media (min-width:861px){.barre{display:none}}
 body.avecBarre{padding-bottom:84px}
+/* Remplissage guidé (29/11/2026, demande de Mariette) */
+.guide{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:var(--bg);border-bottom:1.5px solid var(--line);padding:8px 0;margin:0 0 12px;display:flex;flex-direction:column;gap:6px}
+.guide .gHaut{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.guide .gTxt{font-size:.86rem;font-weight:700;color:var(--muted);min-width:0}
+.guide .gTxt b{color:var(--ink)}
+.guide .gBtn{flex:none;border:0;border-radius:99px;background:var(--accent);color:var(--accent-ink);font:800 .85rem var(--body);padding:7px 14px;cursor:pointer}
+.guide.fini .gBtn{background:var(--ok)}
+.guide .gJauge{height:7px;border-radius:99px;background:var(--line);overflow:hidden}
+.guide .gJauge i{display:block;height:100%;width:0;background:var(--ok);border-radius:99px;transition:width .35s}
+.gIci{outline:3px solid var(--sun);outline-offset:4px;border-radius:10px}
+.gBulle{display:block;width:fit-content;max-width:100%;font-size:.82rem;font-weight:800;color:var(--warn);background:var(--sun-soft);border-radius:8px;padding:5px 10px;margin:2px 0 8px}
+.gManque{font-weight:700;margin:0 0 8px}.gManque button{margin:2px 4px 2px 0}
+body.recap .guide,body.recap .gBulle{display:none}body.recap .gIci{outline:none}
 .calc{border:1.5px solid var(--sun);background:var(--sun-soft);border-radius:14px;padding:14px;display:grid;gap:10px}
 .calc h3{margin:0;font-family:var(--display);font-size:1.1rem}
 .calcRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px}
@@ -477,6 +490,7 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
           <button type="button" class="btn alt sm" id="proVider">Nouveau client : vider les coordonnées</button>
         </div>
         <div class="modeBar"><span id="modeTxt"></span><button type="button" class="lien" id="modeSwitch"></button></div>
+        <div class="guide" id="guide" role="status" aria-live="polite"><div class="gHaut"><span class="gTxt" id="gTxt"></span><button type="button" class="gBtn" id="gBtn">Suivant</button></div><div class="gJauge" aria-hidden="true"><i id="gJauge"></i></div></div>
         <p class="reqNote"><span class="oblig" aria-hidden="true">*</span> Champ obligatoire</p>
           <div class="lab pourQui">Vous commandez pour
             <div class="seg" role="radiogroup">
@@ -652,6 +666,7 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
         <div class="submit etape" id="etape-4" data-titre="Envoi">
           <div class="plateauBox" id="plateauBox" hidden><h3>Votre plateau</h3><div class="plateau" id="plateau"></div></div>
           <div class="plateauBox" id="avisBox" hidden><h3>Ils nous ont fait confiance</h3><div class="avis" id="avis"></div></div>
+          <p class="gManque" id="gManque" hidden></p>
           <p class="err" id="err" hidden></p>
           <div class="acts2">
             <button class="btn" type="submit" id="order">Envoyer ma commande</button>
@@ -1406,7 +1421,7 @@ function majBarre() {
   const pcs = totalPieces(), est = estimation(delai());
   $("bTot").textContent = `${fmt(pcs)} pièce${pcs > 1 ? "s" : ""} · ${fmt(est.total)} FCFA`;
   const el = $(ETAPES_F[etapeIci]);
-  $("bEtape").textContent = etapeIci === 0 ? "Étape 1 sur 2 · Ma commande" : "Étape 2 sur 2 · Livraison et coordonnées";
+  $("bEtape").textContent = (typeof gTexteBarre === "function" && gTexteBarre()) || (etapeIci === 0 ? "Ma commande" : "Livraison et coordonnées");
   $("bNext").textContent = etapeIci >= 3 ? (MODE === "commande" ? "Envoyer ma commande" : "Envoyer ma demande") : "Continuer";
 }
 function etapeCourante() {
@@ -1421,7 +1436,7 @@ $("bNext").addEventListener("click", () => {
   const el = $(ETAPES_F[etapeIci + 1]); if (el) el.scrollIntoView({behavior: "smooth", block: "start"});
 });
 // Pastille « Étape x sur 4 » dans chaque titre de rubrique
-["etape-1", "etape-2"].forEach((id, k) => { const lg = document.querySelector("#" + id + " > legend"); if (lg) { const s = document.createElement("span"); s.className = "etapePill"; s.textContent = `Étape ${k + 1} sur 2`; lg.appendChild(s); } });
+// (29/11/2026) Pastilles « Étape x sur 2 » retirées : le remplissage guidé compte maintenant les étapes champ par champ.
 try { const n3 = document.querySelector("#etape-3 > legend .n"); if (n3) n3.textContent = "2"; } catch (e) {}
 
 // Date d'anniversaire (jour + mois, sans année) et date de création pour les entreprises
@@ -1772,7 +1787,7 @@ majAvis();
 function update() {
   PRODUITS.forEach(p => { if (p.choix) { const bx = $("cx-" + p.id); if (bx) { bx.hidden = !qty[p.id]; $("p-" + p.id)._majChoix(); } } });
   if (typeof majAvec === "function") majAvec();
-  majGroupes(); majBarre();
+  majGroupes(); majBarre(); if (typeof majGuide === "function") majGuide();
   const pieces = totalPieces();
   $("sumPieces").innerHTML = `${fmt(pieces)} <small>pièce${pieces > 1 ? "s" : ""}</small>`;
   const ul = $("sumLines"); ul.innerHTML = "";
@@ -2587,6 +2602,78 @@ function marquer(els) {
 }
 ["input", "change"].forEach(t => $("f").addEventListener(t, e => { const l = e.target.closest && e.target.closest("label"); e.target.classList && e.target.classList.remove("invalid"); if (l) l.classList.remove("invalid"); }));
 document.addEventListener("click", e => { if (e.target.closest(".slot")) { $("slots").classList.remove("invalid"); $("dateLab").classList.remove("invalid"); } if (e.target.closest(".j")) { document.querySelector(".cal").classList.remove("invalid"); $("dateLab").classList.remove("invalid"); } if (e.target.closest("#prods")) { $("prods").classList.remove("invalid"); $("prodReq").closest("legend").classList.remove("invalid"); } });
+// Remplissage guidé (29/11/2026, demande de Mariette) : les champs obligatoires dans l'ordre,
+// une bulle « Étape X sur N » sur le champ à remplir, une jauge en haut, passage au champ suivant
+// (Entrée, choix d'une liste, créneau, numéro complet) et « Il manque juste… » avant l'envoi.
+const GUIDE = [
+  {txt: "vos produits", court: "les produits", el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
+  {txt: "le jour", court: "le jour", el: () => document.querySelector(".cal"), ok: () => !!$("date").value},
+  {txt: "le créneau (l'heure)", court: "le créneau", el: () => $("slots"), ok: () => !!$("heure").value},
+  {txt: "votre commune", court: "la commune", el: () => $("commune"), ok: () => !!$("commune").value, skip: () => radio("mode") !== "Livraison"},
+  {txt: "votre quartier", court: "le quartier", el: () => $("quartier"), ok: () => !!$("quartier").value.trim(), skip: () => radio("mode") !== "Livraison"},
+  {txt: "votre rue", court: "la rue", el: () => $("rue"), ok: () => !!$("rue").value.trim(), skip: () => radio("mode") !== "Livraison"},
+  {txt: "votre prénom et nom", court: "le nom", el: () => $("nom"), ok: () => !!$("nom").value.trim()},
+  {txt: "votre numéro WhatsApp", court: "le numéro WhatsApp", el: () => $("tel"), ok: () => $("tel").value.replace(/\D/g, "").length >= 8},
+  {txt: "votre date d'anniversaire", court: "l'anniversaire", el: () => $("annJ").value ? $("annM") : $("annJ"), boite: () => $("annivLab"), ok: () => { const a = jourMois($("annJ").value, $("annM").value); return a && a !== "invalide"; }, skip: () => !!(CONNU && CONNU.a)}
+];
+const gBulle = document.createElement("span"); gBulle.className = "gBulle"; gBulle.id = "gBulle";
+let gCible = null;
+function gActifs() { return GUIDE.filter(s => !(s.skip && s.skip())); }
+function gBoite(s) { if (s.boite) return s.boite(); const e = s.el(); return (e && e.matches("input,select") && e.closest("label")) || e; }
+function gAller(s) {
+  if (!s) { const e = $("etape-4"); if (e) e.scrollIntoView({behavior: "smooth", block: "start"}); return; }
+  const e = s.el(); if (!e) return;
+  gBoite(s).scrollIntoView({behavior: "smooth", block: "center"});
+  if (e.matches("input,select")) setTimeout(() => e.focus({preventScroll: true}), 380);
+}
+function gSuivant() { gAller(gActifs().find(s => !s.ok())); }
+function gTexteBarre() { try { const act = gActifs(), pr = act.find(s => !s.ok()); return pr ? `Étape ${act.indexOf(pr) + 1} sur ${act.length} · ${pr.txt}` : "✓ Tout est rempli"; } catch (e) { return ""; } }
+function majGuide() {
+  try {
+    if (!$("guide") || !$("f")) return;
+    const act = gActifs(), faits = act.filter(s => s.ok()).length, n = act.length;
+    const prochain = act.find(s => !s.ok());
+    $("gJauge").style.width = Math.round(100 * faits / n) + "%";
+    $("guide").classList.toggle("fini", !prochain);
+    if (gCible) gCible.classList.remove("gIci");
+    if (prochain) {
+      const k = act.indexOf(prochain) + 1;
+      $("gTxt").innerHTML = `Étape ${k} sur ${n} · <b>${prochain.txt}</b>`;
+      $("gBtn").textContent = "Y aller";
+      gBulle.textContent = `👉 Étape ${k} sur ${n} : ${prochain.txt}`;
+      gCible = gBoite(prochain);
+      if (gCible) { gCible.classList.add("gIci"); if (gCible.previousElementSibling !== gBulle) gCible.before(gBulle); }
+    } else {
+      $("gTxt").innerHTML = "<b>✓ Tout est rempli</b> · vous pouvez envoyer";
+      $("gBtn").textContent = "Envoyer ↓";
+      gBulle.remove(); gCible = null;
+    }
+    if ($("bEtape")) $("bEtape").textContent = gTexteBarre();
+    const manq = act.filter(s => !s.ok()), gm = $("gManque");
+    if (gm) {
+      gm.hidden = !manq.length || manq.length > 3 || faits === 0;
+      gm.innerHTML = "";
+      if (!gm.hidden) {
+        gm.append("Il manque juste : ");
+        manq.forEach(s => { const b = document.createElement("button"); b.type = "button"; b.className = "btn alt sm"; b.textContent = s.court; b.onclick = () => gAller(s); gm.append(b); });
+      }
+    }
+  } catch (e) {}
+}
+$("gBtn").addEventListener("click", () => { majGuide(); gSuivant(); });
+// Passage automatique au champ suivant
+function gApres(estFait) { setTimeout(() => { majGuide(); if (estFait()) gSuivant(); }, 250); }
+["quartier", "rue", "nom"].forEach(id => { $(id).setAttribute("enterkeyhint", "next"); $(id).addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if ($(id).value.trim()) gApres(() => true); } }); });
+$("tel").setAttribute("enterkeyhint", "next");
+$("tel").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); gApres(() => GUIDE[7].ok()); } });
+$("tel").addEventListener("input", () => { const d = $("tel").value.replace(/\D/g, ""); if (d.length === 10 || (d.length === 13 && d.startsWith("225"))) gApres(() => true); });
+$("commune").addEventListener("change", () => { if ($("commune").value) gApres(() => true); });
+$("annJ").addEventListener("change", () => { if ($("annJ").value && !$("annM").value) setTimeout(() => $("annM").focus(), 200); });
+$("annM").addEventListener("change", () => gApres(() => GUIDE[8].ok()));
+document.addEventListener("click", e => { if (e.target.closest(".slot")) gApres(() => !!$("heure").value); else if (e.target.closest("#prods,.cal,.seg,.lien,.btn")) setTimeout(majGuide, 60); });
+["input", "change"].forEach(t => $("f").addEventListener(t, () => setTimeout(majGuide, 0)));
+majGuide();
+
 // Toutes les minutes : un créneau choisi qui passe sous la marge est retiré.
 setInterval(() => {
   const d = $("date").value, hh = $("heure").value;
