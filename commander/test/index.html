@@ -178,6 +178,9 @@ details.plus[open] summary{margin-bottom:10px}
 .j.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .calLeg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.8rem;color:var(--muted);margin-top:8px}
 .calLeg .k{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:-6px}
+.k.sel{background:transparent;border:2px solid var(--accent)}
+.calLeg .lg{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}.calLeg .lg .k{margin-right:0}
+.calNote{margin:6px 0 0;font-size:.8rem;color:var(--muted);line-height:1.4}
 .k.ok{background:var(--ok-soft);border:1px solid var(--ok)}.k.express{background:var(--warn-soft);border:1px solid var(--warn)}.k.complet{background:var(--bad-soft);border:1px solid var(--bad)}
 .slots{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-weight:400}
 .slotT{margin:0;font-weight:700}
@@ -604,7 +607,8 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
                 <div class="calHead"><button type="button" id="calPrev" aria-label="Mois précédent">‹</button><b id="calTitre"></b><button type="button" id="calNext" aria-label="Mois suivant">›</button></div>
                 <div class="calSem" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
                 <div class="calJours" id="calJours"></div>
-                <div class="calLeg"><span class="k ok"></span>Disponible <span class="k express"></span>Express seulement <span class="k complet"></span>Complet ou fermé</div>
+                <div class="calLeg"><span class="lg"><span class="k ok"></span> Disponible</span><span class="lg"><span class="k express"></span> Express seulement (supplément)</span><span class="lg"><span class="k complet"></span> Complet ou fermé</span><span class="lg"><span class="k sel"></span> Votre jour</span></div>
+                <p class="calNote" id="calNote"></p>
               </div>
               <div id="slots" class="slots"></div>
               <input type="hidden" id="date"><input type="hidden" id="heure">
@@ -2635,7 +2639,9 @@ document.addEventListener("click", e => { if (e.target.closest(".slot")) { $("sl
 const GUIDE = [
   {voix: "Choisissez vos produits. Si vous hésitez, touchez : Besoin d'aide pour choisir. Indiquez votre nombre d'invités, et nous vous proposons un assortiment. Vous pouvez aussi choisir selon votre budget. Vous voulez plutôt un devis, par exemple pour une entreprise ou un grand événement ? Touchez, plus haut : Plutôt demander un devis. Sinon, ouvrez une catégorie, puis touchez plus sous les produits que vous voulez.", txt: "vos produits", court: "les produits", bulle: "Vous hésitez ? Touchez « Besoin d'aide pour choisir » juste en dessous : indiquez votre nombre d'invités, ou votre budget, et nous vous proposons un assortiment. Besoin d'un devis (entreprise, grand événement) ? Touchez « Plutôt demander un devis », plus haut.", boite: () => $("aideChoix") || $("prods"), el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
   {voix: "Choisissez le type d'événement : anniversaire, mariage, baptême, réunion…", txt: "le type d'événement", court: "l'événement", option: true, el: () => $("evt"), ok: () => !!$("evt").value},
-  {voix: "Choisissez le jour, dans le calendrier.", txt: "le jour", court: "le jour", el: () => document.querySelector(".cal"), ok: () => !!$("date").value},
+  {voix: `Choisissez le jour, dans le calendrier. En vert : le jour est disponible. En orange : commande express seulement, avec un supplément. Barré en rouge : complet ou fermé. Le jour que vous touchez est entouré en rouge. Attention : nous ne travaillons pas le dimanche. Un dimanche, c'est une commande express, avec ${DIMANCHE_PCT} % de supplément. Et si la date est trop proche, c'est aussi une commande express, payée en totalité.`,
+   txt: "le jour", court: "le jour", el: () => document.querySelector(".cal"), ok: () => !!$("date").value,
+   bulle: `Vert : disponible. Orange : express seulement (supplément). Rouge barré : complet ou fermé. Dimanche : express +${DIMANCHE_PCT} %. Date trop proche : express, paiement total.`},
   {voix: "Choisissez l'heure, en touchant un créneau.", txt: "le créneau (l'heure)", court: "le créneau", el: () => $("slots"), ok: () => !!$("heure").value},
   {voix: "Choisissez votre commune.", txt: "votre commune", court: "la commune", el: () => $("commune"), ok: () => !!$("commune").value, skip: () => radio("mode") !== "Livraison"},
   {voix: "Écrivez votre quartier.", txt: "votre quartier", court: "le quartier", el: () => $("quartier"), ok: () => !!$("quartier").value.trim(), skip: () => radio("mode") !== "Livraison"},
@@ -2766,6 +2772,20 @@ $("modeSwitch").addEventListener("click", () => {
   if (!voixPartie || !voixOn || MODE !== "devis") return;
   gSilence = Date.now() + 2500; setTimeout(() => { const pr = gActifs().find(s => !s.ok()); gDit = pr ? pr.voix : "fin"; parler("Très bien, vous demandez un devis. Nous vous l'enverrons sur WhatsApp. " + (pr ? pr.voix : VOIX_FIN)); }, 1400);
 });
+// Couleurs du calendrier et suppléments (Mariette 29/11/2026) : note sous la légende, et rappel à la voix
+// quand le jour ou le créneau choisi donne une commande express (dimanche ou date trop proche).
+try { $("calNote").textContent = `Nous ne travaillons pas le dimanche : un dimanche est une commande express (+${DIMANCHE_PCT} %). Une date plus proche que le délai minimum est aussi une commande express (supplément de 0 à ${EXPRESS.moins12} % selon l'heure), payée en totalité à la commande.`; } catch (e) {}
+let gExpressDit = "";
+function gRappelExpress() {
+  let d; try { d = delai(); } catch (e) { return; }
+  if (!d || d.cls !== "warn" || MODE !== "commande") { gExpressDit = ""; return; }
+  const cle = $("date").value + "|" + $("heure").value + "|" + d.pill; if (cle === gExpressDit) return; gExpressDit = cle;
+  if (!voixPartie || !voixOn) return;
+  const pr = gActifs().find(s => !s.ok());
+  gSilence = Date.now() + 2200; gDit = pr ? pr.voix : "fin";
+  setTimeout(() => parler(`Attention : ${d.pill.replace(/\+(\d+) %/, "plus $1 pour cent")}. ${d.text.replace(/\+(\d+) %/g, "plus $1 pour cent")} ` + (pr ? pr.voix : VOIX_FIN)), 700);
+}
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".cal, #slots")) setTimeout(gRappelExpress, 150); }, {capture: true});
 // Client arrivé depuis le catalogue du site (lien #ajout=) : produit déjà ajouté, on le ramène au choix Particulier / Entreprise.
 // La nouveauté figure aussi dans l'écran de bienvenue (Mariette 29/11 : bandeau pas vu en venant du catalogue).
 function nouvAccueil() { try { return NOUVEAUTE && NOUVEAUTE.texte ? '<p class="aNouv"><span class="nouvTag">Nouveau</span> ' + NOUVEAUTE.texte.replace(/[<>&]/g, "") + '</p>' : ""; } catch (e) { return ""; } }
