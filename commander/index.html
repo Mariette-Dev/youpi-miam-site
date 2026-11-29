@@ -2695,7 +2695,12 @@ function montantAcompte(d) { const est = estimation(d); const tout = !!(d && (d.
 function majPayTout(d, peut) {
   const box = $("payTout"); if (!box) return;
   const choix = radio("paiement");
-  if (MODE !== "commande" || sansAcompte() || !peut || !(choix === "Wave" || choix === "Orange Money")) { box.hidden = true; box.innerHTML = ""; box._cle = ""; return; }
+  if (MODE !== "commande" || sansAcompte() || !(choix === "Wave" || choix === "Orange Money")) { box.hidden = true; box.innerHTML = ""; box._cle = ""; return; }
+  if (!peut) {
+    if (box._cle === "attente" + choix && !box.hidden) return; box._cle = "attente" + choix;
+    box.innerHTML = `<h3>Payer l'acompte avec ${choix}</h3><p>Le montant de votre acompte et le bouton ${choix === "Wave" ? "« Payer avec Wave »" : "de paiement"} s'affichent ici dès que vous avez choisi vos produits, le jour et l'heure, plus haut.</p>`;
+    box.hidden = false; return;
+  }
   const {tout, montant} = montantAcompte(d);
   const cle = choix + montant + tout; if (box._cle === cle && !box.hidden) return; box._cle = cle;
   const quoi = tout ? "le paiement total (commande express)" : "l'acompte (50 % des produits)";
@@ -2717,6 +2722,7 @@ function majPayTout(d, peut) {
 }
 $("paiementGrp").addEventListener("change", () => {
   update(); const box = $("payTout"); if (!box || box.hidden) return;
+  if (box._cle.startsWith("attente")) { if (voixPartie) setTimeout(() => parler(`Vous avez choisi ${radio("paiement")}. Choisissez d'abord vos produits, le jour et l'heure : le montant de l'acompte s'affichera ici.`, true), 400); return; }
   const {tout, montant} = montantAcompte(delai()); const choix = radio("paiement");
   if (voixPartie) setTimeout(() => parler(`Vous avez choisi ${choix}. ${tout ? "Votre commande" : "Votre acompte"} est de ${fmt(montant)} francs CFA. ${choix === "Wave" && WAVE_LIEN ? "Touchez le bouton bleu : Payer avec Wave." : "Faites le transfert au numéro affiché."} Après le paiement, revenez ici et touchez le bouton Envoyer, en bas.`, true), 400);
   setTimeout(() => box.scrollIntoView({behavior: "smooth", block: "center"}), 150);
