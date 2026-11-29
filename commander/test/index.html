@@ -2630,7 +2630,7 @@ document.addEventListener("click", e => { if (e.target.closest(".slot")) { $("sl
 // une bulle « Étape X sur N » sur le champ à remplir, une jauge en haut, passage au champ suivant
 // (Entrée, choix d'une liste, créneau, numéro complet) et « Il manque juste… » avant l'envoi.
 const GUIDE = [
-  {voix: "Choisissez vos produits. Si vous hésitez, touchez : Besoin d'aide pour choisir. Indiquez votre nombre d'invités, et nous vous proposons un assortiment. Sinon, ouvrez une catégorie, puis touchez plus sous les produits que vous voulez.", txt: "vos produits", court: "les produits", bulle: "Vous hésitez ? Touchez « Besoin d'aide pour choisir » juste en dessous : indiquez votre nombre d'invités, nous vous proposons un assortiment.", boite: () => $("aideChoix") || $("prods"), el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
+  {voix: "Choisissez vos produits. Si vous hésitez, touchez : Besoin d'aide pour choisir. Indiquez votre nombre d'invités, et nous vous proposons un assortiment. Vous voulez plutôt un devis, par exemple pour une entreprise ou un grand événement ? Touchez, plus haut : Plutôt demander un devis. Sinon, ouvrez une catégorie, puis touchez plus sous les produits que vous voulez.", txt: "vos produits", court: "les produits", bulle: "Vous hésitez ? Touchez « Besoin d'aide pour choisir » juste en dessous : indiquez votre nombre d'invités, nous vous proposons un assortiment. Besoin d'un devis (entreprise, grand événement) ? Touchez « Plutôt demander un devis », plus haut.", boite: () => $("aideChoix") || $("prods"), el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
   {voix: "Choisissez le type d'événement : anniversaire, mariage, baptême, réunion…", txt: "le type d'événement", court: "l'événement", option: true, el: () => $("evt"), ok: () => !!$("evt").value},
   {voix: "Choisissez le jour, dans le calendrier.", txt: "le jour", court: "le jour", el: () => document.querySelector(".cal"), ok: () => !!$("date").value},
   {voix: "Choisissez l'heure, en touchant un créneau.", txt: "le créneau (l'heure)", court: "le créneau", el: () => $("slots"), ok: () => !!$("heure").value},
@@ -2638,9 +2638,18 @@ const GUIDE = [
   {voix: "Écrivez votre quartier.", txt: "votre quartier", court: "le quartier", el: () => $("quartier"), ok: () => !!$("quartier").value.trim(), skip: () => radio("mode") !== "Livraison"},
   {voix: "Écrivez le nom ou le numéro de votre rue.", txt: "votre rue", court: "la rue", el: () => $("rue"), ok: () => !!$("rue").value.trim(), skip: () => radio("mode") !== "Livraison"},
   {voix: "Écrivez votre prénom et votre nom.", txt: "votre prénom et nom", court: "le nom", el: () => $("nom"), ok: () => !!$("nom").value.trim()},
+  {voix: "Écrivez le nom de votre entreprise.", txt: "le nom de votre entreprise", court: "l'entreprise", option: true, el: () => $("societe"), ok: () => !!$("societe").value.trim(), skip: () => radio("typeClient") !== "Entreprise"},
   {voix: "Écrivez votre numéro WhatsApp.", txt: "votre numéro WhatsApp", court: "le numéro WhatsApp", el: () => $("tel"), ok: () => $("tel").value.replace(/\D/g, "").length >= 8},
-  {voix: "Choisissez le jour, puis le mois de votre anniversaire.", txt: "votre date d'anniversaire", court: "l'anniversaire", el: () => $("annJ").value ? $("annM") : $("annJ"), boite: () => $("annivLab"), ok: () => { const a = jourMois($("annJ").value, $("annM").value); return a && a !== "invalide"; }, skip: () => !!(CONNU && CONNU.a)}
+  {voix: "Choisissez le jour, puis le mois de votre anniversaire.", txt: "votre date d'anniversaire", court: "l'anniversaire", el: () => $("annJ").value ? $("annM") : $("annJ"), boite: () => $("annivLab"), ok: () => { const a = jourMois($("annJ").value, $("annM").value); return a && a !== "invalide"; }, skip: () => !!(CONNU && CONNU.a)},
+  {voix: "Si un proche vous a recommandé Youpi Miam, touchez : Plus d'informations, et écrivez son code parrain. Vous pouvez aussi y laisser votre e-mail, et nous dire comment vous nous avez connus. Pour une allergie, un thème ou une couleur, écrivez-le dans : Autre précision. Sinon, touchez Suivant.", txt: "plus d'informations (facultatif)", court: "plus d'informations", option: true,
+   bulle: "Un proche vous a recommandé ? Touchez « Plus d'informations » et écrivez son code parrain. Vous pouvez aussi y laisser votre e-mail. Allergie, thème, couleurs : écrivez-les dans « Autre précision ». Sinon, touchez Suivant.",
+   el: () => $("plusInfos"), ok: () => gPlusVu}
 ];
+// Étape facultative « Plus d'informations » (Mariette 29/11/2026) : validée dès que le client l'ouvre, passe au paiement, ou touche Suivant.
+let gPlusVu = false;
+$("plusInfos").addEventListener("toggle", () => { if ($("plusInfos").open && !gPlusVu) { gPlusVu = true; if (voixPartie && voixOn) { gSilence = Date.now() + 2500; setTimeout(() => parler("Écrivez le code parrain si vous en avez un. Ensuite, choisissez comment vous payez l'acompte, plus bas."), 300); } try { update(); } catch (e) {} } });
+$("paiementGrp").addEventListener("change", () => { if (!gPlusVu) { gPlusVu = true; try { update(); } catch (e) {} } });
+$("message").addEventListener("input", () => { if (!gPlusVu) { gPlusVu = true; try { update(); } catch (e) {} } });
 const gBulle = document.createElement("span"); gBulle.className = "gBulle"; gBulle.id = "gBulle";
 let gCible = null;
 function gActifs() { return GUIDE.filter(s => !(s.skip && s.skip())); }
@@ -2690,7 +2699,7 @@ function majGuide() {
 // interdisent le son avant un premier toucher : la bienvenue part donc au premier toucher sur la page.
 // Bouton « Voix » pour couper / remettre (mémorisé sur l'appareil). Jamais en mode équipe.
 const VOIX_OK = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
-let voixOn = true, voixPartie = false, gDit = undefined, voixFr = null;
+let voixOn = true, voixPartie = false, gDit = undefined, voixFr = null, gSilence = 0;
 try { voixOn = localStorage.getItem("ymVoix") !== "0"; } catch (e) {}
 function choisirVoix() { try { const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang)); voixFr = v.find(x => /fr[-_]FR/i.test(x.lang)) || v[0] || null; } catch (e) {} }
 if (VOIX_OK) { choisirVoix(); try { speechSynthesis.addEventListener("voiceschanged", choisirVoix); } catch (e) {} }
@@ -2742,9 +2751,13 @@ function parler(t, fin) {
     if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 80); } else go();
   } catch (e) {}
 }
-function gDire(s) { const cle = s ? s.voix : "fin"; if (cle === gDit) return; gDit = cle; if (!voixPartie) return; setTimeout(() => { if (gDit === cle) parler(s ? s.voix : VOIX_FIN); }, 1300); }
+function gDire(s) { const cle = s ? s.voix : "fin"; if (cle === gDit) return; gDit = cle; if (!voixPartie) return; setTimeout(() => { if (gDit === cle && Date.now() > gSilence) parler(s ? s.voix : VOIX_FIN); }, 1300); }
 function majBoutonVoix() { const b = $("gVoix"); if (!b) return; b.hidden = !VOIX_OK; if ($("voixGo")) $("voixGo").hidden = !VOIX_OK || (voixPartie && voixOn); if ($("voixNon")) $("voixNon").hidden = VOIX_OK; b.setAttribute("aria-pressed", voixOn ? "true" : "false"); b.textContent = voixOn ? "🔊 Voix" : "🔇 Voix"; b.setAttribute("aria-label", voixOn ? "Couper la voix" : "Remettre la voix"); }
 majBoutonVoix();
+$("modeSwitch").addEventListener("click", () => {
+  if (!voixPartie || !voixOn || MODE !== "devis") return;
+  gSilence = Date.now() + 2500; setTimeout(() => { const pr = gActifs().find(s => !s.ok()); gDit = pr ? pr.voix : "fin"; parler("Très bien, vous demandez un devis. Nous vous l'enverrons sur WhatsApp. " + (pr ? pr.voix : VOIX_FIN)); }, 1400);
+});
 // Client arrivé depuis le catalogue du site (lien #ajout=) : produit déjà ajouté, on le ramène au choix Particulier / Entreprise.
 function viaCatalogue() { return /^#ajout=/.test(location.hash); }
 function allerPourQui() { if (!viaCatalogue()) return; const q = document.querySelector(".pourQui"); if (q) setTimeout(() => q.scrollIntoView({behavior: "smooth", block: "center"}), 200); }
@@ -2805,7 +2818,7 @@ const NOUVEAUTE = {id: "2026-11-29-guide", texte: "Le formulaire vous guide main
   $("nouvTxt").textContent = NOUVEAUTE.texte; b.hidden = false;
   $("nouvX").addEventListener("click", () => { b.hidden = true; try { localStorage.setItem(cle, NOUVEAUTE.id); } catch (e) {} });
 })();
-$("gBtn").addEventListener("click", () => { majGuide(); gSuivant(); });
+$("gBtn").addEventListener("click", () => { const pr = gActifs().find(s => !s.ok()); if (pr && pr.el() === $("plusInfos") && (r => r.top >= 0 && r.bottom <= innerHeight)($("plusInfos").getBoundingClientRect())) { gPlusVu = true; update(); } majGuide(); gSuivant(); });
 // Passage automatique au champ suivant
 function gApres(estFait) { setTimeout(() => { try { if (!$("f") || !$("nom")) return; majGuide(); if (estFait()) gSuivant(); } catch (e) {} }, 250); }
 ["quartier", "rue", "nom"].forEach(id => { $(id).setAttribute("enterkeyhint", "next"); $(id).addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if ($(id).value.trim()) gApres(() => true); } }); });
