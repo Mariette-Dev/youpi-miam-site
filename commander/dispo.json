@@ -1,1 +1,1 @@
-{"maj": "2026-11-29T22:20:42+00:00", "capaciteJour": 600, "livraisonsParCreneau": 2, "jours": {"2026-11-29": {"pieces": 136, "creneaux": {"10": 1}}}, "fermes": [], "creneauxFermes": {}, "epuises": []}
+{"maj": "2026-11-29T23:21:00+00:00", "capaciteJour": 600, "livraisonsParCreneau": 2, "jours": {"2026-11-29": {"pieces": 136, "creneaux": {"10": 1}}, "2026-11-30": {"pieces": 40, "creneaux": {"08": 2}}}, "fermes": [], "creneauxFermes": {}, "epuises": []}
