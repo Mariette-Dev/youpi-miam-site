@@ -2144,7 +2144,8 @@ if (estPre()) {
     setMode("commande"); let premier = null;
     decodeURIComponent(ma[1]).split(",").forEach(id => { const q = prodById(id), el = $("p-" + id); if (q && el && !qty[id]) { el._set(aLaPiece(q) ? minPiece(q) : 1); premier = premier || el; } });
     try { majGroupes(); } catch (e) {}
-    if (premier) setTimeout(() => { premier.scrollIntoView({behavior: "smooth", block: "center"}); premier.classList.add("ajoutFlash"); }, 400);
+    // Depuis le catalogue : on ne descend plus sur le produit, l'écran de bienvenue s'affiche et ramène au début (Mariette 29/11).
+    if (premier) setTimeout(() => { premier.classList.add("ajoutFlash"); try { window.scrollTo(0, 0); } catch (e) {} }, 400);
   } catch (e) {} } }
 
 // Carnet de clients du Mode équipe : gardé UNIQUEMENT sur l'appareil de l'équipe (localStorage), jamais dans le lien public ni ailleurs.
@@ -2801,7 +2802,7 @@ function accueilVoix() {
   try {
     if (voixPartie || proActif || $("mainZone").hidden || !$("f") || document.body.classList.contains("recap")) return;
     if (estPre() || hashPro() || location.hash === "#suivi") return;
-    try { if (sessionStorage.getItem("ymAccueil")) return; sessionStorage.setItem("ymAccueil", "1"); } catch (e) {}
+    try { if (sessionStorage.getItem("ymAccueil") && !viaCatalogue()) return; sessionStorage.setItem("ymAccueil", "1"); } catch (e) {}
     const o = document.createElement("div"); o.className = "accueilVoix"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "aTitre");
     const android = /Android/i.test(navigator.userAgent), lienPage = PAGE_URL;
     const ouvrir = android ? `<a class="aSans" href="intent://${lienPage.replace(/^https?:\/\//, "")}#Intent;scheme=https;package=com.android.chrome;end">Ouvrir dans Chrome pour avoir la voix</a>` : `<button type="button" class="aSans" id="aCopie">Copier le lien pour l'ouvrir dans Safari ou Chrome</button>`;
@@ -2815,7 +2816,7 @@ function accueilVoix() {
     setTimeout(() => $("aGo").focus(), 50);
   } catch (e) {}
 }
-setTimeout(accueilVoix, 900);
+setTimeout(accueilVoix, /^#ajout=/.test(location.hash) ? 500 : 900);
 // Bandeau « Nouveau » (Mariette 29/11/2026). Pour une prochaine nouveauté : changer id (ex. "2026-12-15-noel") et texte.
 // Chaque visiteur le voit tant qu'il ne l'a pas fermé ; une nouvelle id le fait réapparaître chez tout le monde.
 const NOUVEAUTE = {id: "2026-11-29-guide", texte: "Le formulaire vous guide maintenant pas à pas, à l'écrit et à la voix, jusqu'à votre commande. Et vous pouvez payer l'acompte directement avec Wave."};
