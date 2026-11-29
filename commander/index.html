@@ -421,6 +421,7 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 .payOp .num{font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.03em}
 .btn.sm{font-size:1rem;padding:9px 18px}
 .btn.om{background:#ff7900;color:#111}
+.btn.wv{background:#1b9ce8;color:#fff;font-size:1.05rem;padding:14px 16px;text-align:center}
 .btn.wv{background:#1dc3f0;color:#062a3a}
 
 /* Espace Mariette */
@@ -954,6 +955,8 @@ const choixVedettes = id => CHOIX.items.filter(i => i.vedette).reduce((a, i) => 
 const choixTxt = id => CHOIX.items.filter(i => (compo[id] || {})[i.id]).map(i => `${compo[id][i.id] * CHOIX.portion} ${i.pl}`).join(", ");
 // Numéros de paiement (comptes personnels, pas de compte marchand pour l'instant)
 const PAIEMENT = { orangeMoney: "07 67 60 60 19", wave: "07 67 60 60 19" };
+// Lien de paiement marchand Wave Business de Youpi Miam (29/11/2026). Le montant est ajouté avec ?amount=.
+const WAVE_LIEN = "https://pay.wave.com/m/M_ci_cwTwxJgROJmK/c/ci/";
 // Suppléments express, en % du prix des produits (hors livraison). Grille douce du manuel, en attente du choix de Mariette.
 const EXPRESS = { plus24: 0, entre12et24: 10, moins12: 15, minimum: 0, maxPiecesMoins12: 150 };
 
@@ -2735,13 +2738,13 @@ function accueilVoix() {
 setTimeout(accueilVoix, 900);
 $("gBtn").addEventListener("click", () => { majGuide(); gSuivant(); });
 // Passage automatique au champ suivant
-function gApres(estFait) { setTimeout(() => { majGuide(); if (estFait()) gSuivant(); }, 250); }
+function gApres(estFait) { setTimeout(() => { try { if (!$("f") || !$("nom")) return; majGuide(); if (estFait()) gSuivant(); } catch (e) {} }, 250); }
 ["quartier", "rue", "nom"].forEach(id => { $(id).setAttribute("enterkeyhint", "next"); $(id).addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if ($(id).value.trim()) gApres(() => true); } }); });
 $("tel").setAttribute("enterkeyhint", "next");
 $("tel").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); gApres(() => GUIDE[7].ok()); } });
 $("tel").addEventListener("input", () => { const d = $("tel").value.replace(/\D/g, ""); if (d.length === 10 || (d.length === 13 && d.startsWith("225"))) gApres(() => true); });
 $("commune").addEventListener("change", () => { if ($("commune").value) gApres(() => true); });
-$("annJ").addEventListener("change", () => { if ($("annJ").value && !$("annM").value) setTimeout(() => $("annM").focus(), 200); });
+$("annJ").addEventListener("change", () => { if ($("annJ").value && !$("annM").value) setTimeout(() => { if ($("annM")) $("annM").focus(); }, 200); });
 $("annM").addEventListener("change", () => gApres(() => GUIDE[8].ok()));
 document.addEventListener("click", e => { if (e.target.closest(".slot")) gApres(() => !!$("heure").value); else if (e.target.closest("#prods,.cal,.seg,.lien,.btn")) setTimeout(majGuide, 60); });
 ["input", "change"].forEach(t => $("f").addEventListener(t, () => setTimeout(majGuide, 0)));
@@ -2827,15 +2830,19 @@ $("f").addEventListener("submit", async e => {
     const blocOM = `<div class="payOp"><b>Orange Money</b><span class="num">${nOM}</span>
           <a class="btn sm om" href="tel:%23144%23">Ouvrir Orange Money (#144#)</a>
           <button class="btn sm alt" type="button" data-copy="${brut(nOM)}">Copier le numéro</button></div>`;
-    const blocWV = `<div class="payOp"><b>Wave</b><span class="num">${nWV}</span>
+    const lienWave = WAVE_LIEN ? WAVE_LIEN + "?amount=" + montant : "";
+    const blocWV = lienWave ? `<div class="payOp"><b>Wave</b>
+          <a class="btn wv" href="${lienWave}" target="_blank" rel="noopener">Payer ${fmt(montant)} FCFA avec Wave</a>
+          <p class="hint" style="margin:0;text-align:left">Wave s'ouvre directement sur le compte Youpi Miam. Vérifiez le montant, puis validez. Si le montant n'apparaît pas, saisissez ${fmt(montant)} FCFA.</p></div>`
+      : `<div class="payOp"><b>Wave</b><span class="num">${nWV}</span>
           <p class="hint" style="margin:0;text-align:left">Ouvrez l'application Wave, choisissez « Envoyer », collez le numéro et le montant.</p>
           <button class="btn sm alt" type="button" data-copy="${brut(nWV)}">Copier le numéro</button></div>`;
     let corps;
-    if (choix === "Orange Money") corps = `<div class="payGrid" style="grid-template-columns:minmax(0,1fr)">${blocOM}</div><p class="hint" style="text-align:left">Vous préférez Wave ? Même numéro : ${nWV}.</p>`;
-    else if (choix === "Wave") corps = `<div class="payGrid" style="grid-template-columns:minmax(0,1fr)">${blocWV}</div><p class="hint" style="text-align:left">Vous préférez Orange Money ? Même numéro : ${nOM}.</p>`;
+    if (choix === "Orange Money") corps = `<div class="payGrid" style="grid-template-columns:minmax(0,1fr)">${blocOM}</div><p class="hint" style="text-align:left">Vous préférez Wave ? ${lienWave ? `<a href="${lienWave}" target="_blank" rel="noopener">Payer ${fmt(montant)} FCFA avec Wave</a>` : "Même numéro : " + nWV + "."}</p>`;
+    else if (choix === "Wave") corps = `<div class="payGrid" style="grid-template-columns:minmax(0,1fr)">${blocWV}</div><p class="hint" style="text-align:left">Vous préférez Orange Money ? ${lienWave ? "Numéro" : "Même numéro"} : ${nOM}.</p>`;
     else corps = `<p>Vous avez choisi : <b>${choix}</b>. Nous vous indiquons sur WhatsApp comment régler ${total ? "le paiement" : "l'acompte"}. Vous pouvez aussi payer tout de suite par mobile money :</p><div class="payGrid">${blocOM}${blocWV}</div>`;
     pz.innerHTML = `<h3>Payer ${total ? "votre commande" : "l'acompte"}${choix === "Orange Money" || choix === "Wave" ? " avec " + choix : ""}</h3>
-      <p>Montant : <b>${fmt(montant)} FCFA</b> (${total ? "paiement total, commande express" : "50 % des produits"}).${total ? "" : " Le solde se règle juste avant que le livreur récupère votre commande (ou avant votre retrait)."} ${livOff === "offerte" ? "Livraison offerte." : "La livraison n'est pas incluse : vous la payez au livreur Yango à la réception."}${choix === "Orange Money" || choix === "Wave" ? " Faites un transfert vers le numéro ci-dessous, puis envoyez-nous la capture du paiement sur WhatsApp." : ""}</p>
+      <p>Montant : <b>${fmt(montant)} FCFA</b> (${total ? "paiement total, commande express" : "50 % des produits"}).${total ? "" : " Le solde se règle juste avant que le livreur récupère votre commande (ou avant votre retrait)."} ${livOff === "offerte" ? "Livraison offerte." : "La livraison n'est pas incluse : vous la payez au livreur Yango à la réception."}${choix === "Wave" && lienWave ? " Touchez le bouton Wave ci-dessous, payez, puis envoyez-nous la capture du paiement sur WhatsApp." : choix === "Orange Money" || choix === "Wave" ? " Faites un transfert vers le numéro ci-dessous, puis envoyez-nous la capture du paiement sur WhatsApp." : ""}</p>
       ${corps}
       <button class="btn sm alt" type="button" data-copy="${montant}" style="align-self:flex-start">Copier le montant (${fmt(montant)})</button>`;
     pz.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
