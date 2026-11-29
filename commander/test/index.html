@@ -2632,14 +2632,14 @@ document.addEventListener("click", e => { if (e.target.closest(".slot")) { $("sl
 // une bulle « Étape X sur N » sur le champ à remplir, une jauge en haut, passage au champ suivant
 // (Entrée, choix d'une liste, créneau, numéro complet) et « Il manque juste… » avant l'envoi.
 const GUIDE = [
-  {voix: "Choisissez vos produits. Si vous hésitez, touchez : Besoin d'aide pour choisir. Indiquez votre nombre d'invités, et nous vous proposons un assortiment. Vous voulez plutôt un devis, par exemple pour une entreprise ou un grand événement ? Touchez, plus haut : Plutôt demander un devis. Sinon, ouvrez une catégorie, puis touchez plus sous les produits que vous voulez.", txt: "vos produits", court: "les produits", bulle: "Vous hésitez ? Touchez « Besoin d'aide pour choisir » juste en dessous : indiquez votre nombre d'invités, nous vous proposons un assortiment. Besoin d'un devis (entreprise, grand événement) ? Touchez « Plutôt demander un devis », plus haut.", boite: () => $("aideChoix") || $("prods"), el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
+  {voix: "Choisissez vos produits. Si vous hésitez, touchez : Besoin d'aide pour choisir. Indiquez votre nombre d'invités, et nous vous proposons un assortiment. Vous pouvez aussi choisir selon votre budget. Vous voulez plutôt un devis, par exemple pour une entreprise ou un grand événement ? Touchez, plus haut : Plutôt demander un devis. Sinon, ouvrez une catégorie, puis touchez plus sous les produits que vous voulez.", txt: "vos produits", court: "les produits", bulle: "Vous hésitez ? Touchez « Besoin d'aide pour choisir » juste en dessous : indiquez votre nombre d'invités, ou votre budget, et nous vous proposons un assortiment. Besoin d'un devis (entreprise, grand événement) ? Touchez « Plutôt demander un devis », plus haut.", boite: () => $("aideChoix") || $("prods"), el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
   {voix: "Choisissez le type d'événement : anniversaire, mariage, baptême, réunion…", txt: "le type d'événement", court: "l'événement", option: true, el: () => $("evt"), ok: () => !!$("evt").value},
   {voix: "Choisissez le jour, dans le calendrier.", txt: "le jour", court: "le jour", el: () => document.querySelector(".cal"), ok: () => !!$("date").value},
   {voix: "Choisissez l'heure, en touchant un créneau.", txt: "le créneau (l'heure)", court: "le créneau", el: () => $("slots"), ok: () => !!$("heure").value},
   {voix: "Choisissez votre commune.", txt: "votre commune", court: "la commune", el: () => $("commune"), ok: () => !!$("commune").value, skip: () => radio("mode") !== "Livraison"},
   {voix: "Écrivez votre quartier.", txt: "votre quartier", court: "le quartier", el: () => $("quartier"), ok: () => !!$("quartier").value.trim(), skip: () => radio("mode") !== "Livraison"},
   {voix: "Écrivez le nom ou le numéro de votre rue.", txt: "votre rue", court: "la rue", el: () => $("rue"), ok: () => !!$("rue").value.trim(), skip: () => radio("mode") !== "Livraison"},
-  {voix: "Écrivez votre prénom et votre nom.", txt: "votre prénom et nom", court: "le nom", el: () => $("nom"), ok: () => !!$("nom").value.trim()},
+  {voix: "Écrivez votre prénom et votre nom. Juste en dessous, vous écrirez ensuite votre numéro WhatsApp.", txt: "votre prénom et nom", court: "le nom", el: () => $("nom"), ok: () => !!$("nom").value.trim()},
   {voix: "Écrivez le nom de votre entreprise.", txt: "le nom de votre entreprise", court: "l'entreprise", option: true, el: () => $("societe"), ok: () => !!$("societe").value.trim(), skip: () => radio("typeClient") !== "Entreprise"},
   {voix: "Écrivez votre numéro WhatsApp.", txt: "votre numéro WhatsApp", court: "le numéro WhatsApp", el: () => $("tel"), ok: () => $("tel").value.replace(/\D/g, "").length >= 8},
   {voix: "Choisissez le jour, puis le mois de votre anniversaire.", txt: "votre date d'anniversaire", court: "l'anniversaire", el: () => $("annJ").value ? $("annM") : $("annJ"), boite: () => $("annivLab"), ok: () => { const a = jourMois($("annJ").value, $("annM").value); return a && a !== "invalide"; }, skip: () => !!(CONNU && CONNU.a)},
@@ -2753,7 +2753,12 @@ function parler(t, fin) {
     if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 80); } else go();
   } catch (e) {}
 }
-function gDire(s) { const cle = s ? s.voix : "fin"; if (cle === gDit) return; gDit = cle; if (!voixPartie) return; setTimeout(() => { if (gDit === cle && Date.now() > gSilence) parler(s ? s.voix : VOIX_FIN); }, 1300); }
+// Pendant que le client écrit (nom, quartier…), on attend qu'il fasse une pause avant d'annoncer l'étape suivante (Mariette 29/11 : le numéro WhatsApp n'était pas entendu).
+let gTape = 0;
+document.addEventListener("input", e => { if (e.target && e.target.matches && e.target.matches("input:not([type=radio]):not([type=checkbox]):not([type=range]),textarea")) gTape = Date.now(); }, true);
+function gDire(s) { const cle = s ? s.voix : "fin"; if (cle === gDit) return; gDit = cle; if (!voixPartie) return;
+  const dire = () => { if (gDit !== cle || Date.now() <= gSilence) return; if (Date.now() - gTape < 1800) { setTimeout(dire, 500); return; } parler(s ? s.voix : VOIX_FIN); };
+  setTimeout(dire, 1300); }
 function majBoutonVoix() { const b = $("gVoix"); if (!b) return; b.hidden = !VOIX_OK; if ($("voixGo")) $("voixGo").hidden = !VOIX_OK || (voixPartie && voixOn); if ($("voixNon")) $("voixNon").hidden = VOIX_OK; b.setAttribute("aria-pressed", voixOn ? "true" : "false"); b.textContent = voixOn ? "🔊 Voix" : "🔇 Voix"; b.setAttribute("aria-label", voixOn ? "Couper la voix" : "Remettre la voix"); }
 majBoutonVoix();
 $("modeSwitch").addEventListener("click", () => {
@@ -2831,7 +2836,7 @@ $("tel").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDe
 $("tel").addEventListener("input", () => { const d = $("tel").value.replace(/\D/g, ""); if (d.length === 10 || (d.length === 13 && d.startsWith("225"))) gApres(() => true); });
 $("commune").addEventListener("change", () => { if ($("commune").value) gApres(() => true); });
 $("evt").addEventListener("change", () => { if ($("evt").value) gApres(() => true); });
-$("aideChoix").addEventListener("toggle", () => { if ($("aideChoix").open) { parler("Indiquez votre nombre d'invités. Nous vous proposons plusieurs sélections : touchez Prendre cette sélection, sous celle qui vous plaît. Vous pourrez tout modifier ensuite."); setTimeout(() => { try { $("cInv").focus({preventScroll: true}); } catch (e) {} }, 300); } });
+$("aideChoix").addEventListener("toggle", () => { if ($("aideChoix").open) { parler("Deux façons de choisir. Première façon : indiquez votre nombre d'invités, et le type de fête. Nous vous proposons plusieurs sélections : touchez Prendre cette sélection, sous celle qui vous plaît. Deuxième façon, juste en dessous : composez selon votre budget. Faites glisser le curseur jusqu'à votre budget, et nous vous proposons un assortiment. Vous pourrez tout modifier ensuite."); setTimeout(() => { try { $("cInv").focus({preventScroll: true}); } catch (e) {} }, 300); } });
 $("annJ").addEventListener("change", () => { if ($("annJ").value && !$("annM").value) setTimeout(() => { if ($("annM")) $("annM").focus(); }, 200); });
 $("annM").addEventListener("change", () => gApres(() => GUIDE.find(s => s.txt === "votre date d'anniversaire").ok()));
 document.addEventListener("click", e => { if (e.target.closest(".slot")) gApres(() => !!$("heure").value); else if (e.target.closest("#prods,.cal,.seg,.lien,.btn")) setTimeout(majGuide, 60); });
