@@ -302,6 +302,15 @@ body.avecBarre{padding-bottom:84px}
 .guide .gJauge i{display:block;height:100%;width:0;background:var(--ok);border-radius:99px;transition:width .35s}
 .guide .gVoix{flex:none;border:1.5px solid var(--line);border-radius:99px;background:var(--bg);color:var(--ink);font:800 .85rem var(--body);padding:6px 10px;cursor:pointer}
 .guide .gVoix[aria-pressed="false"]{opacity:.65}
+.guide .voixGo{width:100%;border:0;border-radius:12px;background:var(--sun);color:#2b1520;font:800 1rem var(--body);padding:12px 14px;cursor:pointer;animation:voixPulse 1.6s ease-in-out infinite}
+@keyframes voixPulse{50%{transform:scale(1.02)}}@media (prefers-reduced-motion:reduce){.guide .voixGo{animation:none}}
+.accueilVoix{position:fixed;inset:0;z-index:60;background:rgba(43,21,32,.55);display:grid;place-items:center;padding:16px}
+.accueilVoix .aBox{background:var(--bg);color:var(--ink);border-radius:20px;max-width:420px;width:100%;padding:26px 20px 18px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.accueilVoix h2{font-family:var(--display);font-size:1.6rem;margin:0 0 8px}.accueilVoix h2 b{color:var(--accent)}
+.accueilVoix p{margin:0 0 18px;color:var(--muted);font-size:1rem}
+.accueilVoix .aGo{width:100%;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);font:800 1.2rem var(--body);padding:16px;cursor:pointer}
+.accueilVoix .aSans{margin-top:12px;background:none;border:0;color:var(--muted);text-decoration:underline;font:600 .9rem var(--body);cursor:pointer}
+.guide .voixNon{margin:0;font-size:.8rem;color:var(--muted)}
 .gIci{outline:3px solid var(--sun);outline-offset:4px;border-radius:10px}
 .gBulle{display:block;width:fit-content;max-width:100%;font-size:.82rem;font-weight:800;color:var(--warn);background:var(--sun-soft);border-radius:8px;padding:5px 10px;margin:2px 0 8px}
 .gManque{font-weight:700;margin:0 0 8px}.gManque button{margin:2px 4px 2px 0}
@@ -492,7 +501,7 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
           <button type="button" class="btn alt sm" id="proVider">Nouveau client : vider les coordonnées</button>
         </div>
         <div class="modeBar"><span id="modeTxt"></span><button type="button" class="lien" id="modeSwitch"></button></div>
-        <div class="guide" id="guide" role="status" aria-live="polite"><div class="gHaut"><span class="gTxt" id="gTxt"></span><button type="button" class="gVoix" id="gVoix" aria-pressed="true" hidden>🔊 Voix</button><button type="button" class="gBtn" id="gBtn">Suivant</button></div><div class="gJauge" aria-hidden="true"><i id="gJauge"></i></div></div>
+        <div class="guide" id="guide" role="status" aria-live="polite"><div class="gHaut"><span class="gTxt" id="gTxt"></span><button type="button" class="gVoix" id="gVoix" aria-pressed="true" hidden>🔊 Voix</button><button type="button" class="gBtn" id="gBtn">Suivant</button></div><div class="gJauge" aria-hidden="true"><i id="gJauge"></i></div><button type="button" class="voixGo" id="voixGo" hidden>🔊 Touchez ici pour être guidé à la voix</button><p class="voixNon" id="voixNon" hidden>La voix n'est pas disponible dans cette application. Pour l'entendre, ouvrez le lien dans Chrome ou Safari.</p></div>
         <p class="reqNote"><span class="oblig" aria-hidden="true">*</span> Champ obligatoire</p>
           <div class="lab pourQui">Vous commandez pour
             <div class="seg" role="radiogroup">
@@ -2673,18 +2682,29 @@ function choisirVoix() { try { const v = speechSynthesis.getVoices().filter(x =>
 if (VOIX_OK) { choisirVoix(); try { speechSynthesis.addEventListener("voiceschanged", choisirVoix); } catch (e) {} }
 function parler(t) {
   if (!VOIX_OK || !voixOn || !voixPartie || proActif || document.body.classList.contains("recap") || !$("f")) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; if (voixFr) u.voice = voixFr; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {}
+  try {
+    const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; if (voixFr) u.voice = voixFr; u.rate = 0.95;
+    const go = () => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) {} };
+    // Chrome avale parfois une phrase lancée juste après cancel() : petite pause dans ce cas.
+    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 80); } else go();
+  } catch (e) {}
 }
 function gDire(s) { const cle = s ? s.voix : "fin"; if (cle === gDit) return; gDit = cle; if (!voixPartie) return; parler(s ? s.voix : "C'est tout bon. Vérifiez votre commande, puis touchez le bouton Envoyer, en bas."); }
-function majBoutonVoix() { const b = $("gVoix"); if (!b) return; b.hidden = !VOIX_OK; b.setAttribute("aria-pressed", voixOn ? "true" : "false"); b.textContent = voixOn ? "🔊 Voix" : "🔇 Voix"; b.setAttribute("aria-label", voixOn ? "Couper la voix" : "Remettre la voix"); }
+function majBoutonVoix() { const b = $("gVoix"); if (!b) return; b.hidden = !VOIX_OK; if ($("voixGo")) $("voixGo").hidden = !VOIX_OK || (voixPartie && voixOn); if ($("voixNon")) $("voixNon").hidden = VOIX_OK; b.setAttribute("aria-pressed", voixOn ? "true" : "false"); b.textContent = voixOn ? "🔊 Voix" : "🔇 Voix"; b.setAttribute("aria-label", voixOn ? "Couper la voix" : "Remettre la voix"); }
 majBoutonVoix();
 function voixBienvenue(surChoix) {
   if (voixPartie || !VOIX_OK || $("mainZone").hidden) return;
-  voixPartie = true;
+  voixPartie = true; majBoutonVoix();
   const act = gActifs(), pr = act.find(s => !s.ok()); gDit = pr ? pr.voix : "fin";
   parler("Bienvenue sur le formulaire de Youpi Miam. Nous allons vous guider. " + (!pr ? "" : surChoix === true ? pr.voix : "Si vous commandez pour vous, touchez : Un particulier. Pour une entreprise, touchez : Une entreprise. Ensuite, " + pr.voix.charAt(0).toLowerCase() + pr.voix.slice(1)));
 }
-document.addEventListener("pointerdown", e => { if (!e.target.closest("#gVoix")) voixBienvenue(!!e.target.closest(".pourQui")); }, {capture: true});
+// Sur téléphone, le son n'est autorisé qu'à la fin du toucher : on écoute « click », pas « pointerdown ».
+document.addEventListener("click", e => { if (!e.target.closest("#gVoix,#voixGo,.accueilVoix")) voixBienvenue(!!e.target.closest(".pourQui")); }, {capture: true});
+$("voixGo").addEventListener("click", () => {
+  voixOn = true; try { localStorage.setItem("ymVoix", "1"); } catch (e) {}
+  if (!voixPartie) voixBienvenue(); else { const pr = gActifs().find(s => !s.ok()); parler(pr ? pr.voix : "C'est tout bon. Vérifiez votre commande, puis touchez le bouton Envoyer, en bas."); }
+  majBoutonVoix();
+});
 document.addEventListener("keydown", () => voixBienvenue(), {capture: true, once: true});
 $("gVoix").addEventListener("click", () => {
   voixOn = !voixOn; try { localStorage.setItem("ymVoix", voixOn ? "1" : "0"); } catch (e) {}
@@ -2697,6 +2717,22 @@ document.querySelectorAll('input[name="typeClient"]').forEach(r => r.addEventLis
   const pr = gActifs().find(s => !s.ok());
   parler((radio("typeClient") === "Entreprise" ? "Entreprise, c'est noté. " : "Particulier, c'est noté. ") + (pr ? pr.voix : ""));
 }));
+// Écran d'accueil (29/11/2026, Mariette) : les téléphones interdisent le son avant un toucher.
+// Un seul gros bouton « Commencer » : ce toucher naturel lance la voix de bienvenue.
+function accueilVoix() {
+  try {
+    if (!VOIX_OK || voixPartie || proActif || $("mainZone").hidden || !$("f") || document.body.classList.contains("recap")) return;
+    if (estPre() || hashPro() || location.hash === "#suivi") return;
+    try { if (sessionStorage.getItem("ymAccueil")) return; sessionStorage.setItem("ymAccueil", "1"); } catch (e) {}
+    const o = document.createElement("div"); o.className = "accueilVoix"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "aTitre");
+    o.innerHTML = '<div class="aBox"><h2 id="aTitre">Bienvenue chez <b>Youpi Miam</b></h2><p>Nous allons vous guider pas à pas, à la voix, jusqu\'à votre commande.</p><button type="button" class="aGo" id="aGo">Commencer 🔊</button><br><button type="button" class="aSans" id="aSans">Commencer sans le son</button></div>';
+    document.body.appendChild(o);
+    $("aGo").onclick = e => { e.stopPropagation(); voixOn = true; try { localStorage.setItem("ymVoix", "1"); } catch (x) {} o.remove(); voixBienvenue(); majBoutonVoix(); };
+    $("aSans").onclick = e => { e.stopPropagation(); voixOn = false; voixPartie = true; o.remove(); majBoutonVoix(); };
+    setTimeout(() => $("aGo").focus(), 50);
+  } catch (e) {}
+}
+setTimeout(accueilVoix, 900);
 $("gBtn").addEventListener("click", () => { majGuide(); gSuivant(); });
 // Passage automatique au champ suivant
 function gApres(estFait) { setTimeout(() => { majGuide(); if (estFait()) gSuivant(); }, 250); }
