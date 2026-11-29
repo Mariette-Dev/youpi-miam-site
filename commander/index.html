@@ -2724,14 +2724,19 @@ document.querySelectorAll('input[name="typeClient"]').forEach(r => r.addEventLis
 // Un seul gros bouton « Commencer » : ce toucher naturel lance la voix de bienvenue.
 function accueilVoix() {
   try {
-    if (!VOIX_OK || voixPartie || proActif || $("mainZone").hidden || !$("f") || document.body.classList.contains("recap")) return;
+    if (voixPartie || proActif || $("mainZone").hidden || !$("f") || document.body.classList.contains("recap")) return;
     if (estPre() || hashPro() || location.hash === "#suivi") return;
     try { if (sessionStorage.getItem("ymAccueil")) return; sessionStorage.setItem("ymAccueil", "1"); } catch (e) {}
     const o = document.createElement("div"); o.className = "accueilVoix"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "aTitre");
-    o.innerHTML = '<div class="aBox"><h2 id="aTitre">Bienvenue chez <b>Youpi Miam</b></h2><p>Nous allons vous guider pas à pas, à la voix, jusqu\'à votre commande.</p><button type="button" class="aGo" id="aGo">Commencer 🔊</button><br><button type="button" class="aSans" id="aSans">Commencer sans le son</button></div>';
+    const android = /Android/i.test(navigator.userAgent), lienPage = PAGE_URL;
+    const ouvrir = android ? `<a class="aSans" href="intent://${lienPage.replace(/^https?:\/\//, "")}#Intent;scheme=https;package=com.android.chrome;end">Ouvrir dans Chrome pour avoir la voix</a>` : `<button type="button" class="aSans" id="aCopie">Copier le lien pour l'ouvrir dans Safari ou Chrome</button>`;
+    o.innerHTML = VOIX_OK
+      ? '<div class="aBox"><h2 id="aTitre">Bienvenue chez <b>Youpi Miam</b></h2><p>Nous allons vous guider pas à pas, à la voix, jusqu\'à votre commande.</p><button type="button" class="aGo" id="aGo">Commencer 🔊</button><br><button type="button" class="aSans" id="aSans">Commencer sans le son</button></div>'
+      : '<div class="aBox"><h2 id="aTitre">Bienvenue chez <b>Youpi Miam</b></h2><p>Nous allons vous guider pas à pas jusqu\'à votre commande : suivez la bulle jaune, étape par étape.</p><button type="button" class="aGo" id="aGo">Commencer</button><p style="margin:14px 0 0;font-size:.85rem">Cette application n\'a pas de son. ' + ouvrir + '</p></div>';
     document.body.appendChild(o);
-    $("aGo").onclick = e => { e.stopPropagation(); voixOn = true; try { localStorage.setItem("ymVoix", "1"); } catch (x) {} o.remove(); voixBienvenue(); majBoutonVoix(); };
-    $("aSans").onclick = e => { e.stopPropagation(); voixOn = false; voixPartie = true; o.remove(); majBoutonVoix(); };
+    $("aGo").onclick = e => { e.stopPropagation(); voixOn = true; try { localStorage.setItem("ymVoix", "1"); } catch (x) {} o.remove(); voixBienvenue(); majBoutonVoix(); if (!VOIX_OK) gSuivant(); };
+    if ($("aCopie")) $("aCopie").onclick = async e => { e.stopPropagation(); try { await navigator.clipboard.writeText(lienPage); $("aCopie").textContent = "Lien copié : collez-le dans Safari ou Chrome"; } catch (x) { $("aCopie").textContent = lienPage; } };
+    if ($("aSans")) $("aSans").onclick = e => { e.stopPropagation(); voixOn = false; voixPartie = true; o.remove(); majBoutonVoix(); };
     setTimeout(() => $("aGo").focus(), 50);
   } catch (e) {}
 }
