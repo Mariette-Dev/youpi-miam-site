@@ -423,6 +423,8 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 .btn.om{background:#ff7900;color:#111}
 .btn.wv{background:#1b9ce8;color:#fff;font-size:1.05rem;padding:14px 16px;text-align:center}
 .btn.wv{background:#1dc3f0;color:#062a3a}
+.payTout{border:2px solid #1dc3f0;border-radius:14px;padding:14px;background:rgba(29,195,240,.08)}
+.payTout .etapes{margin:0;text-align:left;line-height:1.6}
 
 /* Espace Mariette */
 .admin .wrap{padding-block:30px;display:flex;flex-direction:column;gap:14px}
@@ -671,6 +673,7 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
               <input type="radio" name="paiement" id="pm-vir" value="Virement"><label for="pm-vir">Virement</label>
             </div>
           </div>
+          <div class="payBox payTout" id="payTout" hidden></div>
           <label for="message">Autre précision <span class="opt">(facultatif)</span><textarea id="message" placeholder="Thème, couleurs, présentation sur plateaux, autres allergies…"></textarea></label>
           <p class="hint" id="memoNote" hidden>Vos coordonnées de la dernière fois sont déjà remplies. <button type="button" class="lien" id="memoClear">Effacer</button></p>
         </fieldset>
@@ -1838,6 +1841,7 @@ function update() {
   const peutCommander = totalPieces() + PRODUITS.reduce((a, p) => a + qty[p.id], 0) > 0 && d && !["passe", "impossible", "complet", "sanscreneau", "grand"].includes(d.code);
   // Le bouton reste actif : au clic, les champs manquants sont signalés en rouge.
   $("order").classList.toggle("pret", !!peutCommander);
+  majPayTout(d, peutCommander);
   $("orderHint").textContent = peutCommander ? `Commande directe : ${fmt(est.total)} FCFA ${livraisonOfferte(est.produits) === "offerte" ? "livraison offerte" : "hors livraison"}, ${sansAcompte() ? "paiement à la remise, sans acompte" : d.pct || d.code === "express" ? "paiement total" : "acompte de 50 %"}${sansAcompte() ? "" : " pour confirmer"}.` : surDevisSeul() ? `Plus de ${fmt(GRAND_MAX)} pièces : la commande directe n'est pas possible. Passez par « Plutôt demander un devis » juste au-dessus du formulaire.` : "Pour commander directement, choisissez vos produits, un jour et un créneau disponible.";
   if (!d) { pill.className = "pill idle"; pill.textContent = "En attente de votre date"; $("delayText").textContent = "Choisissez le jour et le créneau dans le calendrier (étape 2). Ce cadre vous dira alors si le délai est respecté ou si c'est une commande express. Le délai dépend du nombre de pièces et du type de client."; }
   else { pill.className = "pill " + d.cls; pill.textContent = d.pill; $("delayText").textContent = d.text; }
@@ -2684,7 +2688,39 @@ let voixOn = true, voixPartie = false, gDit = undefined, voixFr = null;
 try { voixOn = localStorage.getItem("ymVoix") !== "0"; } catch (e) {}
 function choisirVoix() { try { const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang)); voixFr = v.find(x => /fr[-_]FR/i.test(x.lang)) || v[0] || null; } catch (e) {} }
 if (VOIX_OK) { choisirVoix(); try { speechSynthesis.addEventListener("voiceschanged", choisirVoix); } catch (e) {} }
-const VOIX_FIN = "C'est tout bon. Choisissez maintenant comment vous payez l'acompte : Orange Money, Wave, espèces ou virement. Puis touchez le bouton Envoyer, en bas.";
+const VOIX_FIN = "C'est tout bon. Choisissez maintenant comment vous payez l'acompte : Orange Money, Wave, espèces ou virement. Avec Wave ou Orange Money, le montant de l'acompte s'affiche tout de suite : payez-le, puis touchez le bouton Envoyer, en bas.";
+// Paiement de l'acompte AVANT l'envoi (Mariette 29/11/2026) : dès que le client choisit Wave ou Orange Money,
+// le montant et le bouton de paiement s'affichent sous le choix.
+function montantAcompte(d) { const est = estimation(d); const tout = !!(d && (d.pct || d.code === "express")); return {tout, montant: Math.ceil((tout ? est.total : est.total / 2) / 100) * 100}; }
+function majPayTout(d, peut) {
+  const box = $("payTout"); if (!box) return;
+  const choix = radio("paiement");
+  if (MODE !== "commande" || sansAcompte() || !peut || !(choix === "Wave" || choix === "Orange Money")) { box.hidden = true; box.innerHTML = ""; box._cle = ""; return; }
+  const {tout, montant} = montantAcompte(d);
+  const cle = choix + montant + tout; if (box._cle === cle && !box.hidden) return; box._cle = cle;
+  const quoi = tout ? "le paiement total (commande express)" : "l'acompte (50 % des produits)";
+  const lienWave = WAVE_LIEN ? WAVE_LIEN + "?amount=" + montant : "";
+  const nOM = PAIEMENT.orangeMoney, brut = n => n.replace(/\s/g, "");
+  const bouton = choix === "Wave" && lienWave
+    ? `<a class="btn wv" href="${lienWave}" target="_blank" rel="noopener">Payer ${fmt(montant)} FCFA avec Wave</a>
+       <p class="hint" style="margin:0;text-align:left">Wave s'ouvre sur le compte Youpi Miam. Si le montant n'apparaît pas, saisissez ${fmt(montant)} FCFA.</p>`
+    : `<p style="margin:0">Numéro ${choix} : <b class="num">${choix === "Wave" ? PAIEMENT.wave : nOM}</b></p>
+       ${choix === "Orange Money" ? `<a class="btn sm om" href="tel:%23144%23">Ouvrir Orange Money (#144#)</a>` : ""}
+       <button class="btn sm alt" type="button" data-copy="${brut(choix === "Wave" ? PAIEMENT.wave : nOM)}">Copier le numéro</button>`;
+  box.innerHTML = `<h3>Payer ${tout ? "votre commande" : "l'acompte"} avec ${choix}</h3>
+    <p>Montant à payer : <b>${fmt(montant)} FCFA</b>, ${quoi}. ${radio("mode") !== "Livraison" ? "" : livraisonOfferte(estimation(d).produits) === "offerte" ? "Livraison offerte." : "La livraison n'est pas incluse : vous la payez au livreur à la réception."}</p>
+    ${bouton}
+    <p class="etapes">1. ${choix === "Wave" && lienWave ? "Touchez le bouton bleu et payez." : "Faites le transfert vers ce numéro."}<br>2. Revenez ici et touchez « Envoyer ma commande », en bas.<br>3. Sur WhatsApp, joignez la capture du paiement.</p>`;
+  box.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copié"; } catch (x) { b.textContent = b.dataset.copy; } });
+  box.hidden = false;
+}
+$("paiementGrp").addEventListener("change", () => {
+  update(); const box = $("payTout"); if (!box || box.hidden) return;
+  const {tout, montant} = montantAcompte(delai()); const choix = radio("paiement");
+  if (voixPartie) setTimeout(() => parler(`Vous avez choisi ${choix}. ${tout ? "Votre commande" : "Votre acompte"} est de ${fmt(montant)} francs CFA. ${choix === "Wave" && WAVE_LIEN ? "Touchez le bouton bleu : Payer avec Wave." : "Faites le transfert au numéro affiché."} Après le paiement, revenez ici et touchez le bouton Envoyer, en bas.`, true), 400);
+  setTimeout(() => box.scrollIntoView({behavior: "smooth", block: "center"}), 150);
+});
 function parler(t, fin) {
   if (!VOIX_OK || !voixOn || !voixPartie || proActif || (!fin && (document.body.classList.contains("recap") || !$("f")))) return;
   try {
@@ -2860,7 +2896,7 @@ $("f").addEventListener("submit", async e => {
       setTimeout(() => { b.textContent = old; }, 2500);
     });
     // Voix (29/11/2026) : annonce l'acompte à payer et comment.
-    setTimeout(() => parler(`Merci, votre commande est prête. Pour la confirmer, ${total ? "payez votre commande" : "payez l'acompte"} de ${fmt(montant)} francs CFA. ${choix === "Wave" && lienWave ? "Touchez le bouton bleu : Payer avec Wave." : choix === "Orange Money" ? "Faites un transfert Orange Money au numéro affiché." : "Payez par Wave ou par Orange Money, comme indiqué à l'écran."} Ensuite, envoyez-nous votre commande et la capture du paiement sur WhatsApp.`, true), 900);
+    setTimeout(() => parler(`Merci, votre commande est prête. Pour la confirmer, si ce n'est pas déjà fait, ${total ? "payez votre commande" : "payez l'acompte"} de ${fmt(montant)} francs CFA. ${choix === "Wave" && lienWave ? "Touchez le bouton bleu : Payer avec Wave." : choix === "Orange Money" ? "Faites un transfert Orange Money au numéro affiché." : "Payez par Wave ou par Orange Money, comme indiqué à l'écran."} Ensuite, envoyez-nous votre commande et la capture du paiement sur WhatsApp.`, true), 900);
   }
   // Devis A4 en PDF : proposé aux entreprises et aux grands événements.
   const avecPDF = r.typeClient === "Entreprise" || grandEvenement();
