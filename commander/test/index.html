@@ -515,7 +515,7 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
           <button type="button" class="btn alt sm" id="proVider">Nouveau client : vider les coordonnées</button>
         </div>
         <div class="modeBar"><span id="modeTxt"></span><button type="button" class="lien" id="modeSwitch"></button></div>
-        <div class="guide" id="guide" role="status" aria-live="polite"><div class="gHaut"><span class="gTxt" id="gTxt"></span><button type="button" class="gVoix" id="gVoix" aria-pressed="true" hidden>🔊 Voix</button><button type="button" class="gBtn" id="gBtn">Suivant</button></div><div class="gJauge" aria-hidden="true"><i id="gJauge"></i></div><button type="button" class="voixGo" id="voixGo" hidden>🔊 Touchez ici pour être guidé à la voix</button><p class="voixNon" id="voixNon" hidden>La voix n'est pas disponible dans cette application. Pour l'entendre, ouvrez le lien dans Chrome ou Safari.</p></div>
+        <div class="guide" id="guide" role="status" aria-live="polite"><div class="gHaut"><span class="gTxt" id="gTxt"></span><button type="button" class="gVoix" id="gVoix" aria-pressed="true" hidden>🔊 Voix</button><button type="button" class="gBtn" id="gBtn">Suivant</button></div><div class="gJauge" aria-hidden="true"><i id="gJauge"></i></div><button type="button" class="voixGo" id="voixGo" hidden>🔊 Touchez ici pour être guidé à la voix</button><p class="voixNon" id="voixNon" hidden>La voix n'est pas disponible dans cette application. Pour l'entendre, touchez ⋮ en haut à droite puis « Ouvrir dans Chrome », ou ouvrez le lien dans Safari.</p></div>
         <p class="reqNote"><span class="oblig" aria-hidden="true">*</span> Champ obligatoire</p>
           <div class="lab pourQui">Vous commandez pour
             <div class="seg" role="radiogroup">
@@ -2824,14 +2824,15 @@ function accueilVoix() {
     if (estPre() || hashPro() || location.hash === "#suivi") return;
     try { if (sessionStorage.getItem("ymAccueil") && !viaCatalogue()) return; sessionStorage.setItem("ymAccueil", "1"); } catch (e) {}
     const o = document.createElement("div"); o.className = "accueilVoix"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "aTitre");
-    const android = /Android/i.test(navigator.userAgent), lienPage = PAGE_URL;
-    const ouvrir = android ? `<a class="aSans" href="intent://${lienPage.replace(/^https?:\/\//, "")}#Intent;scheme=https;package=com.android.chrome;end">Ouvrir dans Chrome pour avoir la voix</a>` : `<button type="button" class="aSans" id="aCopie">Copier le lien pour l'ouvrir dans Safari ou Chrome</button>`;
+    const android = /Android/i.test(navigator.userAgent), lienPage = PAGE_URL + (viaCatalogue() ? location.hash : "");
+    // Le lien « intent » vers Chrome est bloqué par les navigateurs intégrés aux applications (Mariette 29/11) : on explique le menu ⋮ et on propose de copier le lien.
+    const ouvrir = (android ? "Pour entendre la voix, touchez ⋮ en haut à droite, puis « Ouvrir dans Chrome » (ou « Ouvrir dans le navigateur »). " : "Pour entendre la voix, ouvrez le lien dans Safari ou Chrome. ") + `<br><button type="button" class="aSans" id="aCopie">Copier le lien</button>`;
     o.innerHTML = VOIX_OK
       ? '<div class="aBox"><h2 id="aTitre">Bienvenue chez <b>Youpi Miam</b></h2><p>' + (viaCatalogue() ? 'Votre produit est déjà dans votre commande. ' : '') + 'Nous allons vous guider pas à pas, à la voix, jusqu\'à votre commande.</p>' + nouvAccueil() + '<button type="button" class="aGo" id="aGo">Commencer 🔊</button><br><button type="button" class="aSans" id="aSans">Commencer sans le son</button></div>'
       : '<div class="aBox"><h2 id="aTitre">Bienvenue chez <b>Youpi Miam</b></h2><p>' + (viaCatalogue() ? 'Votre produit est déjà dans votre commande. ' : '') + 'Nous allons vous guider pas à pas jusqu\'à votre commande : suivez la bulle jaune, étape par étape.</p>' + nouvAccueil() + '<button type="button" class="aGo" id="aGo">Commencer</button><p style="margin:14px 0 0;font-size:.85rem">Cette application n\'a pas de son. ' + ouvrir + '</p></div>';
     document.body.appendChild(o);
     $("aGo").onclick = e => { e.stopPropagation(); voixOn = true; try { localStorage.setItem("ymVoix", "1"); } catch (x) {} o.remove(); voixBienvenue(); majBoutonVoix(); if (viaCatalogue()) allerPourQui(); else if (!VOIX_OK) gSuivant(); };
-    if ($("aCopie")) $("aCopie").onclick = async e => { e.stopPropagation(); try { await navigator.clipboard.writeText(lienPage); $("aCopie").textContent = "Lien copié : collez-le dans Safari ou Chrome"; } catch (x) { $("aCopie").textContent = lienPage; } };
+    if ($("aCopie")) $("aCopie").onclick = async e => { e.stopPropagation(); try { await navigator.clipboard.writeText(lienPage); $("aCopie").textContent = "Lien copié : collez-le dans Chrome ou Safari"; } catch (x) { $("aCopie").textContent = lienPage; } };
     if ($("aSans")) $("aSans").onclick = e => { e.stopPropagation(); voixOn = false; voixPartie = true; o.remove(); majBoutonVoix(); allerPourQui(); };
     setTimeout(() => $("aGo").focus(), 50);
   } catch (e) {}
