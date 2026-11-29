@@ -423,9 +423,11 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 .btn.om{background:#ff7900;color:#111}
 .btn.wv{background:#1b9ce8;color:#fff;font-size:1.05rem;padding:14px 16px;text-align:center}
 .btn.wv{background:#1dc3f0;color:#062a3a}
-.nouv{display:flex;align-items:center;gap:10px;background:#2b1520;color:#fff;padding:10px 12px 10px 16px;font-size:.95rem;line-height:1.35;animation:nouvIn .4s ease-out}
+.nouv{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:50;box-shadow:0 6px 18px rgba(0,0,0,.25);display:flex;align-items:center;gap:10px;background:#2b1520;color:#fff;padding:10px 12px 10px 16px;font-size:.95rem;line-height:1.35;animation:nouvIn .4s ease-out}
 .nouvTag{flex:none;background:#e63946;color:#fff;font-weight:800;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;border-radius:999px}
 .nouvTxt{flex:1;min-width:0}
+.accueilVoix .aNouv{background:var(--sun-soft);color:var(--ink);border-radius:12px;padding:10px 12px;text-align:left;font-size:.92rem}
+.accueilVoix .aNouv .nouvTag{margin-right:4px}
 .nouvX{flex:none;background:transparent;border:0;color:#fff;font-size:1.1rem;padding:6px 8px;cursor:pointer}
 @keyframes nouvIn{from{transform:translateY(-100%);opacity:0}to{transform:none;opacity:1}}
 .payTout{border:2px solid #1dc3f0;border-radius:14px;padding:14px;background:rgba(29,195,240,.08)}
@@ -2759,6 +2761,8 @@ $("modeSwitch").addEventListener("click", () => {
   gSilence = Date.now() + 2500; setTimeout(() => { const pr = gActifs().find(s => !s.ok()); gDit = pr ? pr.voix : "fin"; parler("Très bien, vous demandez un devis. Nous vous l'enverrons sur WhatsApp. " + (pr ? pr.voix : VOIX_FIN)); }, 1400);
 });
 // Client arrivé depuis le catalogue du site (lien #ajout=) : produit déjà ajouté, on le ramène au choix Particulier / Entreprise.
+// La nouveauté figure aussi dans l'écran de bienvenue (Mariette 29/11 : bandeau pas vu en venant du catalogue).
+function nouvAccueil() { try { return NOUVEAUTE && NOUVEAUTE.texte ? '<p class="aNouv"><span class="nouvTag">Nouveau</span> ' + NOUVEAUTE.texte.replace(/[<>&]/g, "") + '</p>' : ""; } catch (e) { return ""; } }
 function viaCatalogue() { return /^#ajout=/.test(location.hash); }
 function allerPourQui() { if (!viaCatalogue()) return; const q = document.querySelector(".pourQui"); if (q) setTimeout(() => q.scrollIntoView({behavior: "smooth", block: "center"}), 200); }
 function voixBienvenue(surChoix) {
@@ -2797,8 +2801,8 @@ function accueilVoix() {
     const android = /Android/i.test(navigator.userAgent), lienPage = PAGE_URL;
     const ouvrir = android ? `<a class="aSans" href="intent://${lienPage.replace(/^https?:\/\//, "")}#Intent;scheme=https;package=com.android.chrome;end">Ouvrir dans Chrome pour avoir la voix</a>` : `<button type="button" class="aSans" id="aCopie">Copier le lien pour l'ouvrir dans Safari ou Chrome</button>`;
     o.innerHTML = VOIX_OK
-      ? '<div class="aBox"><h2 id="aTitre">Bienvenue chez <b>Youpi Miam</b></h2><p>' + (viaCatalogue() ? 'Votre produit est déjà dans votre commande. ' : '') + 'Nous allons vous guider pas à pas, à la voix, jusqu\'à votre commande.</p><button type="button" class="aGo" id="aGo">Commencer 🔊</button><br><button type="button" class="aSans" id="aSans">Commencer sans le son</button></div>'
-      : '<div class="aBox"><h2 id="aTitre">Bienvenue chez <b>Youpi Miam</b></h2><p>' + (viaCatalogue() ? 'Votre produit est déjà dans votre commande. ' : '') + 'Nous allons vous guider pas à pas jusqu\'à votre commande : suivez la bulle jaune, étape par étape.</p><button type="button" class="aGo" id="aGo">Commencer</button><p style="margin:14px 0 0;font-size:.85rem">Cette application n\'a pas de son. ' + ouvrir + '</p></div>';
+      ? '<div class="aBox"><h2 id="aTitre">Bienvenue chez <b>Youpi Miam</b></h2><p>' + (viaCatalogue() ? 'Votre produit est déjà dans votre commande. ' : '') + 'Nous allons vous guider pas à pas, à la voix, jusqu\'à votre commande.</p>' + nouvAccueil() + '<button type="button" class="aGo" id="aGo">Commencer 🔊</button><br><button type="button" class="aSans" id="aSans">Commencer sans le son</button></div>'
+      : '<div class="aBox"><h2 id="aTitre">Bienvenue chez <b>Youpi Miam</b></h2><p>' + (viaCatalogue() ? 'Votre produit est déjà dans votre commande. ' : '') + 'Nous allons vous guider pas à pas jusqu\'à votre commande : suivez la bulle jaune, étape par étape.</p>' + nouvAccueil() + '<button type="button" class="aGo" id="aGo">Commencer</button><p style="margin:14px 0 0;font-size:.85rem">Cette application n\'a pas de son. ' + ouvrir + '</p></div>';
     document.body.appendChild(o);
     $("aGo").onclick = e => { e.stopPropagation(); voixOn = true; try { localStorage.setItem("ymVoix", "1"); } catch (x) {} o.remove(); voixBienvenue(); majBoutonVoix(); if (viaCatalogue()) allerPourQui(); else if (!VOIX_OK) gSuivant(); };
     if ($("aCopie")) $("aCopie").onclick = async e => { e.stopPropagation(); try { await navigator.clipboard.writeText(lienPage); $("aCopie").textContent = "Lien copié : collez-le dans Safari ou Chrome"; } catch (x) { $("aCopie").textContent = lienPage; } };
