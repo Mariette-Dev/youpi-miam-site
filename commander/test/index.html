@@ -2637,26 +2637,26 @@ document.addEventListener("click", e => { if (e.target.closest(".slot")) { $("sl
 // une bulle « Étape X sur N » sur le champ à remplir, une jauge en haut, passage au champ suivant
 // (Entrée, choix d'une liste, créneau, numéro complet) et « Il manque juste… » avant l'envoi.
 const GUIDE = [
-  {voix: "Choisissez vos produits. Si vous hésitez, touchez : Besoin d'aide pour choisir. Indiquez votre nombre d'invités, et nous vous proposons un assortiment. Vous pouvez aussi choisir selon votre budget. Vous voulez plutôt un devis, par exemple pour une entreprise ou un grand événement ? Touchez, plus haut : Plutôt demander un devis. Sinon, ouvrez une catégorie, puis touchez plus sous les produits que vous voulez.", txt: "vos produits", court: "les produits", bulle: "Vous hésitez ? Touchez « Besoin d'aide pour choisir » juste en dessous : indiquez votre nombre d'invités, ou votre budget, et nous vous proposons un assortiment. Besoin d'un devis (entreprise, grand événement) ? Touchez « Plutôt demander un devis », plus haut.", boite: () => $("aideChoix") || $("prods"), el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
-  {voix: "Choisissez le type d'événement : anniversaire, mariage, baptême, réunion…", txt: "le type d'événement", court: "l'événement", option: true, el: () => $("evt"), ok: () => !!$("evt").value},
-  {voix: `Choisissez le jour, dans le calendrier. En vert : le jour est disponible. En orange : commande express seulement, avec un supplément. Barré en rouge : complet ou fermé. Le jour que vous touchez est entouré en rouge. Attention : nous ne travaillons pas le dimanche. Un dimanche, c'est une commande express, avec ${DIMANCHE_PCT} % de supplément. Et si la date est trop proche, c'est aussi une commande express, payée en totalité.`,
+  {n: "06", voix: "Choisissez vos produits. Si vous hésitez, touchez : Besoin d'aide pour choisir. Indiquez votre nombre d'invités, et nous vous proposons un assortiment. Vous pouvez aussi choisir selon votre budget. Vous voulez plutôt un devis, par exemple pour une entreprise ou un grand événement ? Touchez, plus haut : Plutôt demander un devis. Sinon, ouvrez une catégorie, puis touchez plus sous les produits que vous voulez.", txt: "vos produits", court: "les produits", bulle: "Vous hésitez ? Touchez « Besoin d'aide pour choisir » juste en dessous : indiquez votre nombre d'invités, ou votre budget, et nous vous proposons un assortiment. Besoin d'un devis (entreprise, grand événement) ? Touchez « Plutôt demander un devis », plus haut.", boite: () => $("aideChoix") || $("prods"), el: () => $("prods"), ok: () => PRODUITS.some(p => qty[p.id] > 0), skip: () => MODE !== "commande"},
+  {n: "09", voix: "Choisissez le type d'événement : anniversaire, mariage, baptême, réunion…", txt: "le type d'événement", court: "l'événement", option: true, el: () => $("evt"), ok: () => !!$("evt").value},
+  {n: "10", voix: `Choisissez le jour, dans le calendrier. En vert : le jour est disponible. En orange : commande express seulement, avec un supplément. Barré en rouge : complet ou fermé. Le jour que vous touchez est entouré en rouge. Attention : nous ne travaillons pas le dimanche. Un dimanche, c'est une commande express, avec ${DIMANCHE_PCT} % de supplément. Et si la date est trop proche, c'est aussi une commande express, payée en totalité.`,
    txt: "le jour", court: "le jour", el: () => document.querySelector(".cal"), ok: () => !!$("date").value,
    bulle: `Vert : disponible. Orange : express seulement (supplément). Rouge barré : complet ou fermé. Dimanche : express +${DIMANCHE_PCT} %. Date trop proche : express, paiement total.`},
-  {voix: "Choisissez l'heure, en touchant un créneau.", txt: "le créneau (l'heure)", court: "le créneau", el: () => $("slots"), ok: () => !!$("heure").value},
-  {voix: "Choisissez votre commune.", txt: "votre commune", court: "la commune", el: () => $("commune"), ok: () => !!$("commune").value, skip: () => radio("mode") !== "Livraison"},
-  {voix: "Écrivez votre quartier.", txt: "votre quartier", court: "le quartier", el: () => $("quartier"), ok: () => !!$("quartier").value.trim(), skip: () => radio("mode") !== "Livraison"},
-  {voix: "Écrivez le nom ou le numéro de votre rue.", txt: "votre rue", court: "la rue", el: () => $("rue"), ok: () => !!$("rue").value.trim(), skip: () => radio("mode") !== "Livraison"},
-  {voix: "Écrivez votre prénom et votre nom. Juste en dessous, vous écrirez ensuite votre numéro WhatsApp.", txt: "votre prénom et nom", court: "le nom", el: () => $("nom"), ok: () => !!$("nom").value.trim()},
-  {voix: "Écrivez le nom de votre entreprise.", txt: "le nom de votre entreprise", court: "l'entreprise", option: true, el: () => $("societe"), ok: () => !!$("societe").value.trim(), skip: () => radio("typeClient") !== "Entreprise"},
-  {voix: "Écrivez votre numéro WhatsApp.", txt: "votre numéro WhatsApp", court: "le numéro WhatsApp", el: () => $("tel"), ok: () => $("tel").value.replace(/\D/g, "").length >= 8},
-  {voix: "Choisissez le jour, puis le mois de votre anniversaire.", txt: "votre date d'anniversaire", court: "l'anniversaire", el: () => $("annJ").value ? $("annM") : $("annJ"), boite: () => $("annivLab"), ok: () => { const a = jourMois($("annJ").value, $("annM").value); return a && a !== "invalide"; }, skip: () => !!(CONNU && CONNU.a)},
-  {voix: "Si un proche vous a recommandé Youpi Miam, touchez : Plus d'informations, et écrivez son code parrain. Vous pouvez aussi y laisser votre e-mail, et nous dire comment vous nous avez connus. Pour une allergie, un thème ou une couleur, écrivez-le dans : Autre précision. Sinon, touchez Suivant.", txt: "plus d'informations (facultatif)", court: "plus d'informations", option: true,
+  {n: "11", voix: "Choisissez l'heure, en touchant un créneau.", txt: "le créneau (l'heure)", court: "le créneau", el: () => $("slots"), ok: () => !!$("heure").value},
+  {n: "14", voix: "Choisissez votre commune.", txt: "votre commune", court: "la commune", el: () => $("commune"), ok: () => !!$("commune").value, skip: () => radio("mode") !== "Livraison"},
+  {n: "15", voix: "Écrivez votre quartier.", txt: "votre quartier", court: "le quartier", el: () => $("quartier"), ok: () => !!$("quartier").value.trim(), skip: () => radio("mode") !== "Livraison"},
+  {n: "16", voix: "Écrivez le nom ou le numéro de votre rue.", txt: "votre rue", court: "la rue", el: () => $("rue"), ok: () => !!$("rue").value.trim(), skip: () => radio("mode") !== "Livraison"},
+  {n: "17", voix: "Écrivez votre prénom et votre nom. Juste en dessous, vous écrirez ensuite votre numéro WhatsApp.", txt: "votre prénom et nom", court: "le nom", el: () => $("nom"), ok: () => !!$("nom").value.trim()},
+  {n: "18", voix: "Écrivez le nom de votre entreprise.", txt: "le nom de votre entreprise", court: "l'entreprise", option: true, el: () => $("societe"), ok: () => !!$("societe").value.trim(), skip: () => radio("typeClient") !== "Entreprise"},
+  {n: "19", voix: "Écrivez votre numéro WhatsApp.", txt: "votre numéro WhatsApp", court: "le numéro WhatsApp", el: () => $("tel"), ok: () => $("tel").value.replace(/\D/g, "").length >= 8},
+  {n: "20", voix: "Choisissez le jour, puis le mois de votre anniversaire.", txt: "votre date d'anniversaire", court: "l'anniversaire", el: () => $("annJ").value ? $("annM") : $("annJ"), boite: () => $("annivLab"), ok: () => { const a = jourMois($("annJ").value, $("annM").value); return a && a !== "invalide"; }, skip: () => !!(CONNU && CONNU.a)},
+  {n: "21", voix: "Si un proche vous a recommandé Youpi Miam, touchez : Plus d'informations, et écrivez son code parrain. Vous pouvez aussi y laisser votre e-mail, et nous dire comment vous nous avez connus. Pour une allergie, un thème ou une couleur, écrivez-le dans : Autre précision. Sinon, touchez Suivant.", txt: "plus d'informations (facultatif)", court: "plus d'informations", option: true,
    bulle: "Un proche vous a recommandé ? Touchez « Plus d'informations » et écrivez son code parrain. Vous pouvez aussi y laisser votre e-mail. Allergie, thème, couleurs : écrivez-les dans « Autre précision ». Sinon, touchez Suivant.",
    el: () => $("plusInfos"), ok: () => gPlusVu}
 ];
 // Étape facultative « Plus d'informations » (Mariette 29/11/2026) : validée dès que le client l'ouvre, passe au paiement, ou touche Suivant.
 let gPlusVu = false;
-$("plusInfos").addEventListener("toggle", () => { if ($("plusInfos").open && !gPlusVu) { gPlusVu = true; if (voixPartie && voixOn) { gSilence = Date.now() + 2500; setTimeout(() => parler("Écrivez le code parrain si vous en avez un. Ensuite, choisissez comment vous payez l'acompte, plus bas."), 300); } try { update(); } catch (e) {} } });
+$("plusInfos").addEventListener("toggle", () => { if ($("plusInfos").open && !gPlusVu) { gPlusVu = true; if (voixPartie && voixOn) { gSilence = Date.now() + 2500; setTimeout(() => parler("Écrivez le code parrain si vous en avez un. Ensuite, choisissez comment vous payez l'acompte, plus bas.", false, ["22"]), 300); } try { update(); } catch (e) {} } });
 $("paiementGrp").addEventListener("change", () => { if (!gPlusVu) { gPlusVu = true; try { update(); } catch (e) {} } });
 $("message").addEventListener("input", () => { if (!gPlusVu) { gPlusVu = true; try { update(); } catch (e) {} } });
 const gBulle = document.createElement("span"); gBulle.className = "gBulle"; gBulle.id = "gBulle";
@@ -2707,11 +2707,32 @@ function majGuide() {
 // Guide vocal (29/11/2026, demande de Mariette) : voix française du téléphone. Les navigateurs
 // interdisent le son avant un premier toucher : la bienvenue part donc au premier toucher sur la page.
 // Bouton « Voix » pour couper / remettre (mémorisé sur l'appareil). Jamais en mode équipe.
-const VOIX_OK = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+// Voix enregistrée par Mariette (30/11/2026) : 27 phrases en mp3 (dossier voix/, liste dans phrases-voix-formulaire.md).
+// L'audio marche aussi dans les navigateurs de WhatsApp et Facebook ; la voix de synthèse ne sert plus qu'en secours.
+const TTS_OK = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+const AUDIO_OK = typeof Audio !== "undefined";
+const VOIX_OK = TTS_OK || AUDIO_OK;
+const CLIP_FIN = "23";
+let voixAudio = null, voixJeton = 0;
+function nPr(pr) { return pr ? (pr.n || null) : CLIP_FIN; }
+function stopVoix() { voixJeton++; try { if (voixAudio) voixAudio.pause(); } catch (e) {} try { if (TTS_OK) speechSynthesis.cancel(); } catch (e) {} }
+function jouerClips(liste, t) {
+  const j = ++voixJeton; let i = 0;
+  if (!voixAudio) { voixAudio = new Audio(); voixAudio.preload = "auto"; }
+  const a = voixAudio;
+  const secours = () => { if (j !== voixJeton) return; voixJeton++; if (TTS_OK && t) direTTS(t); };
+  const suivant = () => {
+    if (j !== voixJeton || i >= liste.length) return;
+    a.onended = suivant; a.onerror = secours;
+    a.src = "voix/" + liste[i++] + ".mp3";
+    try { const pr = a.play(); if (pr && pr.catch) pr.catch(secours); } catch (e) { secours(); }
+  };
+  suivant();
+}
 let voixOn = true, voixPartie = false, gDit = undefined, voixFr = null, gSilence = 0;
 try { voixOn = localStorage.getItem("ymVoix") !== "0"; } catch (e) {}
 function choisirVoix() { try { const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang)); voixFr = v.find(x => /fr[-_]FR/i.test(x.lang)) || v[0] || null; } catch (e) {} }
-if (VOIX_OK) { choisirVoix(); try { speechSynthesis.addEventListener("voiceschanged", choisirVoix); } catch (e) {} }
+if (TTS_OK) { choisirVoix(); try { speechSynthesis.addEventListener("voiceschanged", choisirVoix); } catch (e) {} }
 const VOIX_FIN = "C'est tout bon. Choisissez maintenant comment vous payez l'acompte : Orange Money, Wave, espèces ou virement. Avec Wave ou Orange Money, le montant de l'acompte s'affiche tout de suite : payez-le, puis touchez le bouton Envoyer, en bas.";
 // Paiement de l'acompte AVANT l'envoi (Mariette 29/11/2026) : dès que le client choisit Wave ou Orange Money,
 // le montant et le bouton de paiement s'affichent sous le choix.
@@ -2746,13 +2767,18 @@ function majPayTout(d, peut) {
 }
 $("paiementGrp").addEventListener("change", () => {
   update(); const box = $("payTout"); if (!box || box.hidden) return;
-  if (box._cle.startsWith("attente")) { if (voixPartie) setTimeout(() => parler(`Vous avez choisi ${radio("paiement")}. Choisissez d'abord vos produits, le jour et l'heure : le montant de l'acompte s'affichera ici.`, true), 400); return; }
+  if (box._cle.startsWith("attente")) { if (voixPartie) setTimeout(() => parler(`Vous avez choisi ${radio("paiement")}. Choisissez d'abord vos produits, le jour et l'heure : le montant de l'acompte s'affichera ici.`, true, ["26"]), 400); return; }
   const {tout, montant} = montantAcompte(delai()); const choix = radio("paiement");
-  if (voixPartie) setTimeout(() => parler(`Vous avez choisi ${choix}. ${tout ? "Votre commande" : "Votre acompte"} est de ${fmt(montant)} francs CFA. ${choix === "Wave" && WAVE_LIEN ? "Touchez le bouton bleu : Payer avec Wave." : "Faites le transfert au numéro affiché."} Après le paiement, revenez ici et touchez le bouton Envoyer, en bas.`, true), 400);
+  if (voixPartie) setTimeout(() => parler(`Vous avez choisi ${choix}. ${tout ? "Votre commande" : "Votre acompte"} est de ${fmt(montant)} francs CFA. ${choix === "Wave" && WAVE_LIEN ? "Touchez le bouton bleu : Payer avec Wave." : "Faites le transfert au numéro affiché."} Après le paiement, revenez ici et touchez le bouton Envoyer, en bas.`, true, [choix === "Wave" && WAVE_LIEN ? "24" : "25"]), 400);
   setTimeout(() => box.scrollIntoView({behavior: "smooth", block: "center"}), 150);
 });
-function parler(t, fin) {
+function parler(t, fin, clips) {
   if (!VOIX_OK || !voixOn || !voixPartie || proActif || (!fin && (document.body.classList.contains("recap") || !$("f")))) return;
+  const liste = (clips || []).filter(Boolean);
+  if (AUDIO_OK && clips && liste.length && liste.length === clips.length) { stopVoix(); jouerClips(liste, t); return; }
+  if (TTS_OK) { stopVoix(); direTTS(t); }
+}
+function direTTS(t) {
   try {
     const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; if (voixFr) u.voice = voixFr; u.rate = 0.82;
     const go = () => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) {} };
@@ -2764,13 +2790,13 @@ function parler(t, fin) {
 let gTape = 0;
 document.addEventListener("input", e => { if (e.target && e.target.matches && e.target.matches("input:not([type=radio]):not([type=checkbox]):not([type=range]),textarea")) gTape = Date.now(); }, true);
 function gDire(s) { const cle = s ? s.voix : "fin"; if (cle === gDit) return; gDit = cle; if (!voixPartie) return;
-  const dire = () => { if (gDit !== cle || Date.now() <= gSilence) return; if (Date.now() - gTape < 1800) { setTimeout(dire, 500); return; } parler(s ? s.voix : VOIX_FIN); };
+  const dire = () => { if (gDit !== cle || Date.now() <= gSilence) return; if (Date.now() - gTape < 1800) { setTimeout(dire, 500); return; } parler(s ? s.voix : VOIX_FIN, false, [s ? s.n : CLIP_FIN]); };
   setTimeout(dire, 1300); }
 function majBoutonVoix() { const b = $("gVoix"); if (!b) return; b.hidden = !VOIX_OK; if ($("voixGo")) $("voixGo").hidden = !VOIX_OK || (voixPartie && voixOn); if ($("voixNon")) $("voixNon").hidden = VOIX_OK; b.setAttribute("aria-pressed", voixOn ? "true" : "false"); b.textContent = voixOn ? "🔊 Voix" : "🔇 Voix"; b.setAttribute("aria-label", voixOn ? "Couper la voix" : "Remettre la voix"); }
 majBoutonVoix();
 $("modeSwitch").addEventListener("click", () => {
   if (!voixPartie || !voixOn || MODE !== "devis") return;
-  gSilence = Date.now() + 2500; setTimeout(() => { const pr = gActifs().find(s => !s.ok()); gDit = pr ? pr.voix : "fin"; parler("Très bien, vous demandez un devis. Nous vous l'enverrons sur WhatsApp. " + (pr ? pr.voix : VOIX_FIN)); }, 1400);
+  gSilence = Date.now() + 2500; setTimeout(() => { const pr = gActifs().find(s => !s.ok()); gDit = pr ? pr.voix : "fin"; parler("Très bien, vous demandez un devis. Nous vous l'enverrons sur WhatsApp. " + (pr ? pr.voix : VOIX_FIN), false, ["08", nPr(pr)]); }, 1400);
 });
 // Couleurs du calendrier et suppléments (Mariette 29/11/2026) : note sous la légende, et rappel à la voix
 // quand le jour ou le créneau choisi donne une commande express (dimanche ou date trop proche).
@@ -2783,7 +2809,7 @@ function gRappelExpress() {
   if (!voixPartie || !voixOn) return;
   const pr = gActifs().find(s => !s.ok());
   gSilence = Date.now() + 2200; gDit = pr ? pr.voix : "fin";
-  setTimeout(() => parler(`Attention : ${d.pill.replace(/\+(\d+) %/, "plus $1 pour cent")}. ${d.text.replace(/\+(\d+) %/g, "plus $1 pour cent")} ` + (pr ? pr.voix : VOIX_FIN)), 700);
+  setTimeout(() => parler(`Attention : ${d.pill.replace(/\+(\d+) %/, "plus $1 pour cent")}. ${d.text.replace(/\+(\d+) %/g, "plus $1 pour cent")} ` + (pr ? pr.voix : VOIX_FIN), false, [new Date($("date").value + "T12:00").getDay() === 0 ? "12" : "13", nPr(pr)]), 700);
 }
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".cal, #slots")) setTimeout(gRappelExpress, 150); }, {capture: true});
 // Client arrivé depuis le catalogue du site (lien #ajout=) : produit déjà ajouté, on le ramène au choix Particulier / Entreprise.
@@ -2795,26 +2821,26 @@ function voixBienvenue(surChoix) {
   if (voixPartie || !VOIX_OK || $("mainZone").hidden) return;
   voixPartie = true; majBoutonVoix();
   const act = gActifs(), pr = act.find(s => !s.ok()); gDit = pr ? pr.voix : "fin";
-  parler("Bienvenue sur le formulaire de Youpi Miam. " + (viaCatalogue() ? "Le produit que vous avez choisi est déjà dans votre commande. Vous pourrez en ajouter d'autres. " : "") + "Nous allons vous guider. " + (surChoix === true ? (pr ? pr.voix : VOIX_FIN) : "Pour commencer, si vous commandez pour vous, touchez : Un particulier. Pour une entreprise, touchez : Une entreprise."));
+  parler("Bienvenue sur le formulaire de Youpi Miam. " + (viaCatalogue() ? "Le produit que vous avez choisi est déjà dans votre commande. Vous pourrez en ajouter d'autres. " : "") + "Nous allons vous guider. " + (surChoix === true ? (pr ? pr.voix : VOIX_FIN) : "Pour commencer, si vous commandez pour vous, touchez : Un particulier. Pour une entreprise, touchez : Une entreprise."), false, ["01", viaCatalogue() ? "02" : "", surChoix === true ? nPr(pr) : "03"].filter(x => x !== ""));
 }
 // Sur téléphone, le son n'est autorisé qu'à la fin du toucher : on écoute « click », pas « pointerdown ».
 document.addEventListener("click", e => { if (!e.target.closest("#gVoix,#voixGo,.accueilVoix")) voixBienvenue(!!e.target.closest(".pourQui")); }, {capture: true});
 $("voixGo").addEventListener("click", () => {
   voixOn = true; try { localStorage.setItem("ymVoix", "1"); } catch (e) {}
-  if (!voixPartie) voixBienvenue(); else { const pr = gActifs().find(s => !s.ok()); parler(pr ? pr.voix : VOIX_FIN); }
+  if (!voixPartie) voixBienvenue(); else { const pr = gActifs().find(s => !s.ok()); parler(pr ? pr.voix : VOIX_FIN, false, [nPr(pr)]); }
   majBoutonVoix();
 });
 document.addEventListener("keydown", () => voixBienvenue(), {capture: true, once: true});
 $("gVoix").addEventListener("click", () => {
   voixOn = !voixOn; try { localStorage.setItem("ymVoix", voixOn ? "1" : "0"); } catch (e) {}
   majBoutonVoix();
-  if (!voixOn) { try { speechSynthesis.cancel(); } catch (e) {} return; }
+  if (!voixOn) { stopVoix(); return; }
   if (!voixPartie) { voixBienvenue(); return; }
-  const pr = gActifs().find(s => !s.ok()); parler(pr ? pr.voix : VOIX_FIN);
+  const pr = gActifs().find(s => !s.ok()); parler(pr ? pr.voix : VOIX_FIN, false, [nPr(pr)]);
 });
 document.querySelectorAll('.pourQui label').forEach(l => l.addEventListener("click", () => setTimeout(() => {
   const pr = gActifs().find(s => !s.ok());
-  parler((radio("typeClient") === "Entreprise" ? "Entreprise, c'est noté. " : "Particulier, c'est noté. ") + (pr ? pr.voix : VOIX_FIN));
+  parler((radio("typeClient") === "Entreprise" ? "Entreprise, c'est noté. " : "Particulier, c'est noté. ") + (pr ? pr.voix : VOIX_FIN), false, [radio("typeClient") === "Entreprise" ? "05" : "04", nPr(pr)]);
 }, 60)));
 // Écran d'accueil (29/11/2026, Mariette) : les téléphones interdisent le son avant un toucher.
 // Un seul gros bouton « Commencer » : ce toucher naturel lance la voix de bienvenue.
@@ -2858,7 +2884,7 @@ $("tel").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDe
 $("tel").addEventListener("input", () => { const d = $("tel").value.replace(/\D/g, ""); if (d.length === 10 || (d.length === 13 && d.startsWith("225"))) gApres(() => true); });
 $("commune").addEventListener("change", () => { if ($("commune").value) gApres(() => true); });
 $("evt").addEventListener("change", () => { if ($("evt").value) gApres(() => true); });
-$("aideChoix").addEventListener("toggle", () => { if ($("aideChoix").open) { parler("Deux façons de choisir. Première façon : indiquez votre nombre d'invités, et le type de fête. Nous vous proposons plusieurs sélections : touchez Prendre cette sélection, sous celle qui vous plaît. Deuxième façon, juste en dessous : composez selon votre budget. Faites glisser le curseur jusqu'à votre budget, et nous vous proposons un assortiment. Vous pourrez tout modifier ensuite."); setTimeout(() => { try { $("cInv").focus({preventScroll: true}); } catch (e) {} }, 300); } });
+$("aideChoix").addEventListener("toggle", () => { if ($("aideChoix").open) { parler("Deux façons de choisir. Première façon : indiquez votre nombre d'invités, et le type de fête. Nous vous proposons plusieurs sélections : touchez Prendre cette sélection, sous celle qui vous plaît. Deuxième façon, juste en dessous : composez selon votre budget. Faites glisser le curseur jusqu'à votre budget, et nous vous proposons un assortiment. Vous pourrez tout modifier ensuite.", false, ["07"]); setTimeout(() => { try { $("cInv").focus({preventScroll: true}); } catch (e) {} }, 300); } });
 $("annJ").addEventListener("change", () => { if ($("annJ").value && !$("annM").value) setTimeout(() => { if ($("annM")) $("annM").focus(); }, 200); });
 $("annM").addEventListener("change", () => gApres(() => GUIDE.find(s => s.txt === "votre date d'anniversaire").ok()));
 document.addEventListener("click", e => { if (e.target.closest(".slot")) gApres(() => !!$("heure").value); else if (e.target.closest("#prods,.cal,.seg,.lien,.btn")) setTimeout(majGuide, 60); });
@@ -2966,7 +2992,7 @@ $("f").addEventListener("submit", async e => {
       setTimeout(() => { b.textContent = old; }, 2500);
     });
     // Voix (29/11/2026) : annonce l'acompte à payer et comment.
-    setTimeout(() => parler(`Merci, votre commande est prête. Pour la confirmer, si ce n'est pas déjà fait, ${total ? "payez votre commande" : "payez l'acompte"} de ${fmt(montant)} francs CFA. ${choix === "Wave" && lienWave ? "Touchez le bouton bleu : Payer avec Wave." : choix === "Orange Money" ? "Faites un transfert Orange Money au numéro affiché." : "Payez par Wave ou par Orange Money, comme indiqué à l'écran."} Ensuite, envoyez-nous votre commande et la capture du paiement sur WhatsApp.`, true), 900);
+    setTimeout(() => parler(`Merci, votre commande est prête. Pour la confirmer, si ce n'est pas déjà fait, ${total ? "payez votre commande" : "payez l'acompte"} de ${fmt(montant)} francs CFA. ${choix === "Wave" && lienWave ? "Touchez le bouton bleu : Payer avec Wave." : choix === "Orange Money" ? "Faites un transfert Orange Money au numéro affiché." : "Payez par Wave ou par Orange Money, comme indiqué à l'écran."} Ensuite, envoyez-nous votre commande et la capture du paiement sur WhatsApp.`, true, ["27"]), 900);
   }
   // Devis A4 en PDF : proposé aux entreprises et aux grands événements.
   const avecPDF = r.typeClient === "Entreprise" || grandEvenement();
