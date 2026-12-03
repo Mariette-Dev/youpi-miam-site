@@ -1566,7 +1566,9 @@ function afficherHisto() {
 // Le # transmet le téléphone, le total de la commande (hors livraison) et la transaction : la roue crée les tickets toute seule.
 const ROUE_URL = "https://claude.ai/artifact/8XhenowLXUEdtbuFy2CgmS";
 const lienRoue = (e, trans) => { const m = Math.round(e.totalCmd || e.total || 0); return ROUE_URL + "#t=" + telNorm(e.tel) + (m ? "&m=" + m : "") + "&x=" + encodeURIComponent(trans); };
-const roueOuverte = () => { if (MODE_TEST) return true; const n = new Date(); return n >= new Date("2026-12-03T00:00:00Z") && n < new Date("2027-01-01T00:00:00Z"); };
+/* Roue Youpi EN PAUSE (lancement décalé, Mariette 03/12/2026) : remettre ROUE_ACTIVE = true pour la relancer. */
+const ROUE_ACTIVE = false;
+const roueOuverte = () => { if (!ROUE_ACTIVE) return false; if (MODE_TEST) return true; const n = new Date(); return n >= new Date("2026-12-03T00:00:00Z") && n < new Date("2027-01-01T00:00:00Z"); };
 const transNorm = t => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 function blocPaiement(e) {
   const quoi = e.paye === "total" ? "paiement" : "acompte";
