@@ -1237,7 +1237,8 @@ function majCalc() {
       PRODUITS.forEach(p => { if (qty[p.id]) $("p-" + p.id)._set(0); });
       Object.entries(comp).forEach(([id, q]) => $("p-" + id)._set(q));
       selPrise = i; majCalc();
-      $("prods").scrollIntoView({behavior: "smooth", block: "start"});
+      // Après la sélection, on amène le client sur la question suivante (demande de Mariette, 03/12/2026)
+      setTimeout(gSuivant, 150);
     };
     card.append(h, d, ul, t, btn); grid.appendChild(card);
   });
@@ -1346,7 +1347,7 @@ function majBudget() {
     $("budgetPrisVal").textContent = fmt(B) + " FCFA"; $("budgetPris").hidden = false; $("budgetBloc").hidden = true;
     if (n) { $("invites").value = $("cInv").value = n; majCalc(); }
     update();
-    $("prods").scrollIntoView({behavior: "smooth", block: "start"});
+    setTimeout(gSuivant, 150);
   };
 }
 $("bdgR").addEventListener("input", majBudget);
