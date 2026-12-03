@@ -2049,7 +2049,9 @@ function activerRecap(note) {
     if (!$("date").value || !$("heure").value) manq.push($("dateLab"));
     if (radio("mode") === "Livraison" && (!$("commune").value || !$("quartier").value.trim() || !$("rue").value.trim())) manq.push($("adresseWrap"), $("adresseWrap2"));
     if (manq.length) { const t = note.querySelector(".preTexte"); if (t) t.textContent = "Complétez les champs ci-dessous, puis touchez « Envoyer ma commande »."; }
-    masquerSauf($("mainZone"), [note, box, $("annivLab"), $("err"), acts, mod].concat(manq.filter(Boolean)));
+    // 03/12 : le choix du paiement (Wave / Orange Money) et le cadre de paiement restent visibles sur un lien prérempli.
+    const payGarder = sansAcompte() ? [] : [$("paiementGrp") && ($("paiementGrp").closest(".lab") || $("paiementGrp")), $("payTout")];
+    masquerSauf($("mainZone"), [note, box, $("annivLab"), $("err"), acts, mod].concat(manq.filter(Boolean), payGarder.filter(Boolean)));
     ["change", "input"].forEach(t => $("f").addEventListener(t, () => { if (document.body.classList.contains("recap")) construireRecap(); }));
     setTimeout(() => { if (document.body.classList.contains("recap")) construireRecap(); }, 1500);
     new MutationObserver(() => { if (!document.contains($("f")) || !$("f")) quitterRecap(); }).observe($("formZone"), {childList: true});
@@ -2767,7 +2769,9 @@ function majPayTout(d, peut) {
   const nOM = PAIEMENT.orangeMoney, brut = n => n.replace(/\s/g, "");
   const bouton = choix === "Wave" && lienWave
     ? `<a class="btn wv" href="${lienWave}" target="_blank" rel="noopener">Payer ${fmt(montant)} FCFA avec Wave</a>
-       <p class="hint" style="margin:0;text-align:left">Wave s'ouvre sur le compte Youpi Miam. Si le montant n'apparaît pas, saisissez ${fmt(montant)} FCFA.</p>`
+       <p class="hint" style="margin:0;text-align:left">Wave s'ouvre sur le compte Youpi Miam. Si le montant n'apparaît pas, saisissez ${fmt(montant)} FCFA.</p>
+       <p class="hint" style="margin:0;text-align:left"><b>Le bouton ne s'ouvre pas ?</b> Ouvrez vous-même l'appli Wave et envoyez ${fmt(montant)} FCFA au <b class="num">${PAIEMENT.wave}</b>.</p>
+       <button class="btn sm alt" type="button" data-copy="${brut(PAIEMENT.wave)}">Copier le numéro Wave</button>`
     : `<p style="margin:0">Numéro ${choix} : <b class="num">${choix === "Wave" ? PAIEMENT.wave : nOM}</b></p>
        ${choix === "Orange Money" ? `<a class="btn sm om" href="tel:%23144%23">Ouvrir Orange Money (#144#)</a>` : ""}
        <button class="btn sm alt" type="button" data-copy="${brut(choix === "Wave" ? PAIEMENT.wave : nOM)}">Copier le numéro</button>`;
