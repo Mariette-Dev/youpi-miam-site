@@ -1506,7 +1506,7 @@ function histoAjouter(r, kind, dl) {
   const prod = PRODUITS.filter(p => qty[p.id] > 0).map(p => [p.id, qty[p.id]]);
   if (!prod.length) return;
   let paye = "acompte", montant = 0, totalCmd = 0;
-  if (kind === "commande") { try { const tot = !!(dl && (dl.pct || dl.code === "express")); paye = sansAcompte() ? "remise" : tot ? "total" : "acompte"; const est = estimation(dl); totalCmd = est.total; montant = Math.ceil((tot ? est.total : est.total / 2) / 100) * 100; } catch (x) {} }
+  if (kind === "commande") { try { const tot = !!(dl && (dl.pct || dl.code === "express")) || payChoix === "total"; paye = sansAcompte() ? "remise" : tot ? "total" : "acompte"; const est = estimation(dl); totalCmd = est.total; montant = Math.ceil((tot ? est.total : est.total / 2) / 100) * 100; } catch (x) {} }
   const e = {le: new Date().toISOString(), type: kind, date: r.date, heure: r.heure, tel: r.tel, piece: PAR_PIECE ? 1 : 0, prod,
     pcs: r.totalPieces, total: r.produits.reduce((a, x) => a + x.prix, 0), resume: r.produits.map(x => `${x.nom} × ${x.quantite}`).join(", "), paye, montant, totalCmd};
   const h = histoLire().filter(x => !(x.date === e.date && x.tel === e.tel && x.type === e.type));
@@ -1595,7 +1595,7 @@ function blocPaiement(e) {
     if (!pret) { ok.removeAttribute("href"); return; }
     const L = [];
     if (MODE_TEST) L.push("⚠ TEST : paiement d'essai, ne pas vérifier");
-    L.push("Paiement acompte" + (e.paye === "total" ? " (paiement total, commande express)" : ""),
+    L.push("Paiement " + (e.paye === "total" ? "total" : "acompte"),
       "Commande : " + numCmd,
       "Événement : " + dateFr(e.date),
       "WhatsApp : " + e.tel,
@@ -2018,8 +2018,8 @@ function construireRecap() {
   L.filter(l => /^- /.test(l)).forEach(l => { const t = net(l.slice(2)).replace(/ : 1 pack de (\d+) pièces \(\1 pièces\)/, " ($1 pièces)"), i = t.lastIndexOf(" = "); i > 0 ? li(t.slice(0, i), t.slice(i + 3)) : li(t, ""); });
   if (est.sup) li(dl && dl.pill ? dl.pill : "Supplément express", fmt(est.sup) + " FCFA");
   li("Total", fmt(est.total) + " FCFA", "tot");
-  const tout = !!(dl && (dl.pct || dl.code === "express"));
-  if (sansAcompte()) li("Paiement", "À la remise, sans acompte", "ac"); else li(tout ? "À payer (express)" : "Acompte (50 %)", fmt(tout ? est.total : Math.ceil(est.total / 2 / 100) * 100) + " FCFA", "ac");
+  const xp0 = !!(dl && (dl.pct || dl.code === "express")), tout = xp0 || payChoix === "total";
+  if (sansAcompte()) li("Paiement", "À la remise, sans acompte", "ac"); else li(xp0 ? "À payer (express)" : tout ? "À payer (totalité)" : "Acompte (50 %)", fmt(tout ? est.total : Math.ceil(est.total / 2 / 100) * 100) + " FCFA", "ac");
   const liv = r.mode === "Livraison" ? (livraisonOfferte(est.produits) === "offerte" ? "Livraison offerte." : "Livraison Yango payée au livreur à la réception.") : "";
   const ip = (t, b) => { const p = document.createElement("p"); p.className = "rInfo"; if (b) { const x = document.createElement("b"); x.textContent = b; p.append(x, t ? " · " + t : ""); } else p.textContent = t; box.appendChild(p); };
   box.append(h1, ul);
@@ -2570,6 +2570,7 @@ function texte(r, dl, kind) {
   if (r.restrictions.length) L.push(`Restrictions : ${r.restrictions.join(", ")}`);
   if (r.budget) L.push(`Budget indicatif : ${fmt(r.budget)} FCFA${r.budget === BUDGET_MAX ? " et plus" : ""}`);
   L.push(`Paiement préféré : ${g(r.paiement)}`);
+  if (kind === "commande" && !sansAcompte() && payChoix === "total" && !estExpress(dl)) { try { L.push(`Paiement : ${g("totalité payée maintenant (" + fmt(Math.ceil(estimation(dl).total / 100) * 100) + " FCFA)")}`); } catch (x) {} }
   if (sansAcompte() && kind === "commande") L.push(`Paiement : ${g("à la remise, sans acompte (convenu avec l'équipe)")}`);
   if (r.connu) L.push(`Connu par : ${r.connu}`);
   if (r.nps !== null && r.nps !== undefined) { L.push(`Note précédente : ${r.nps}/10${r.npsDate ? " (commande du " + r.npsDate + ")" : ""}`); if (r.npsPourquoi) L.push(`Pourquoi : ${r.npsPourquoi}`); }
@@ -2739,7 +2740,10 @@ if (TTS_OK) { choisirVoix(); try { speechSynthesis.addEventListener("voiceschang
 const VOIX_FIN = "C'est tout bon. Choisissez maintenant comment vous payez l'acompte : Orange Money, Wave, espèces ou virement. Avec Wave ou Orange Money, le montant de l'acompte s'affiche tout de suite : payez-le, puis touchez le bouton Envoyer, en bas.";
 // Paiement de l'acompte AVANT l'envoi (Mariette 29/11/2026) : dès que le client choisit Wave ou Orange Money,
 // le montant et le bouton de paiement s'affichent sous le choix.
-function montantAcompte(d) { const est = estimation(d); const tout = !!(d && (d.pct || d.code === "express")); return {tout, montant: Math.ceil((tout ? est.total : est.total / 2) / 100) * 100}; }
+// 03/12 (Mariette) : hors express, le client choisit de payer l'acompte ou la totalité tout de suite ; QR Wave pour payer depuis un autre appareil.
+var payChoix = "acompte";
+function estExpress(d) { return !!(d && (d.pct || d.code === "express")); }
+function montantAcompte(d) { const est = estimation(d); const tout = estExpress(d) || payChoix === "total"; return {tout, montant: Math.ceil((tout ? est.total : est.total / 2) / 100) * 100}; }
 function majPayTout(d, peut) {
   const box = $("payTout"); if (!box) return;
   const choix = radio("paiement");
@@ -2750,8 +2754,15 @@ function majPayTout(d, peut) {
     box.hidden = false; return;
   }
   const {tout, montant} = montantAcompte(d);
-  const cle = choix + montant + tout; if (box._cle === cle && !box.hidden) return; box._cle = cle;
-  const quoi = tout ? "le paiement total (commande express)" : "l'acompte (50 % des produits)";
+  const xp = estExpress(d), totalArr = Math.ceil(estimation(d).total / 100) * 100, acArr = Math.ceil(estimation(d).total / 2 / 100) * 100;
+  const cle = choix + montant + tout + payChoix; if (box._cle === cle && !box.hidden) return; box._cle = cle;
+  const quoi = xp ? "le paiement total (commande express)" : tout ? "la totalité de votre commande" : "l'acompte (50 % des produits)";
+  const choixHtml = xp ? "" : `<div class="seg" role="radiogroup" aria-label="Combien payez-vous maintenant ?" style="margin:4px 0 8px">
+      <input type="radio" name="payChoix" id="pc-ac" value="acompte"${payChoix !== "total" ? " checked" : ""}><label for="pc-ac">Acompte 50 % : ${fmt(acArr)} FCFA</label>
+      <input type="radio" name="payChoix" id="pc-tot" value="total"${payChoix === "total" ? " checked" : ""}><label for="pc-tot">Tout payer : ${fmt(totalArr)} FCFA</label></div>
+    <p class="hint" style="margin:0 0 6px;text-align:left">${payChoix === "total" ? "Tout est réglé : vous n'aurez plus rien à payer pour vos produits." : "Le solde se règle avant le départ du livreur (ou avant le retrait)."}</p>`;
+  const lienQr = WAVE_LIEN ? WAVE_LIEN + "?amount=" + montant : "";
+  const qrWave = (choix === "Wave" && lienQr && window.qrcode) ? (() => { try { const q = qrcode(0, "M"); q.addData(lienQr); q.make(); return `<details style="text-align:left"><summary>Payer depuis un autre téléphone (code QR)</summary><p class="hint" style="margin:6px 0">Ouvrez l'appli Wave sur votre téléphone, touchez « Scanner », puis visez ce code.</p><div style="background:#fff;display:inline-block;padding:8px;border-radius:10px">${q.createSvgTag({cellSize: 5, margin: 2})}</div></details>`; } catch (x) { return ""; } })() : "";
   const lienWave = WAVE_LIEN ? WAVE_LIEN + "?amount=" + montant : "";
   const nOM = PAIEMENT.orangeMoney, brut = n => n.replace(/\s/g, "");
   const bouton = choix === "Wave" && lienWave
@@ -2761,13 +2772,17 @@ function majPayTout(d, peut) {
        ${choix === "Orange Money" ? `<a class="btn sm om" href="tel:%23144%23">Ouvrir Orange Money (#144#)</a>` : ""}
        <button class="btn sm alt" type="button" data-copy="${brut(choix === "Wave" ? PAIEMENT.wave : nOM)}">Copier le numéro</button>`;
   box.innerHTML = `<h3>Payer ${tout ? "votre commande" : "l'acompte"} avec ${choix}</h3>
+    ${choixHtml}
     <p>Montant à payer : <b>${fmt(montant)} FCFA</b>, ${quoi}. ${radio("mode") !== "Livraison" ? "" : livraisonOfferte(estimation(d).produits) === "offerte" ? "Livraison offerte." : "La livraison n'est pas incluse : vous la payez au livreur à la réception."}</p>
     ${bouton}
+    ${qrWave}
     <p class="etapes">1. ${choix === "Wave" && lienWave ? "Touchez le bouton bleu et payez." : "Faites le transfert vers ce numéro."}<br>2. Revenez ici et touchez « Envoyer ma commande », en bas.<br>3. Sur WhatsApp, joignez la capture du paiement.</p>`;
   box.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copié"; } catch (x) { b.textContent = b.dataset.copy; } });
   box.hidden = false;
 }
+$("payTout").addEventListener("change", ev => { if (ev.target && ev.target.name === "payChoix") { payChoix = ev.target.value === "total" ? "total" : "acompte"; update(); } });
+(function () { if (window.qrcode) return; const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"; s.onload = () => { const b = $("payTout"); if (b) b._cle = ""; try { update(); } catch (x) {} }; document.head.appendChild(s); })();
 $("paiementGrp").addEventListener("change", () => {
   update(); const box = $("payTout"); if (!box || box.hidden) return;
   if (box._cle.startsWith("attente")) { if (voixPartie) setTimeout(() => parler(`Vous avez choisi ${radio("paiement")}. Choisissez d'abord vos produits, le jour et l'heure : le montant de l'acompte s'affichera ici.`, true, ["26"]), 400); return; }
