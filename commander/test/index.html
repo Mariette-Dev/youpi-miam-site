@@ -711,6 +711,7 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
             <p id="proMelInfo" class="hint" hidden></p>
             <label class="proConnu"><input type="checkbox" id="proSansExp"> Sans frais express (geste commercial) : pas de supplément express, acompte de 50 %. Les places disponibles ne changent pas.</label>
             <label class="proConnu"><input type="checkbox" id="proSansAc"> Paiement à la remise (sans acompte) : le client paie toute la commande quand nous la lui remettons. Ex. une collègue livrée au bureau</label>
+            <label class="proConnu"><input type="checkbox" id="proPayTot"> Paiement total : le client voit seulement le montant total à payer, pas d'acompte proposé</label>
             <label class="proConnu proPrixL">Prix total convenu des produits (facultatif) : <input type="text" inputmode="numeric" id="proTotal" placeholder="ex. 34000" autocomplete="off"> FCFA. Il est réparti sur chaque produit : le client voit seulement ce total, sans ligne en plus (ex. emballage individuel compris).</label>
             <p id="proPrixInfo" class="hint" hidden></p>
             <button type="button" class="btn sm" id="proCreer">Créer le lien pour le client</button>
@@ -1011,6 +1012,7 @@ const prixOf = p => { const o = prixConv(), c = o && o[p.id]; return c && c.q ==
 const plural = (n, w) => n > 1 && !/[sx]$/.test(w) ? w + "s" : w;
 // Petites portions (geste commercial, Mariette 21/11/2026) : demi-lot / demi-pack, Mode équipe ou lien pré-rempli (d:1) seulement.
 let PRE_PP = false;
+let PRE_PT = false;
 const petites = () => PRE_PP || !!(document.getElementById("proPetites") && document.getElementById("proPetites").checked);
 const demiOk = p => petites() && !aLaPiece(p) && !p.choix && !p.min && !!(p.lot || p.pieces);
 const demiTxt = n => (Math.floor(n) ? Math.floor(n) + " " : "") + "½";
@@ -2086,7 +2088,7 @@ function estPre() { return /^#(pre|c)=/.test(location.hash); }
 const escC = s => encodeURIComponent(String(s)).replace(/[!'()*~._]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase()).replace(/%20/g, "+");
 const unescC = s => decodeURIComponent(String(s).replace(/\+/g, " "));
 function lienCourt(o) {
-  const fl = (o.u ? "u" : "") + (o.k ? "k" : "") + (o.x ? "x" : "") + (o.d ? "d" : "") + (o.a ? "p" : "");
+  const fl = (o.u ? "u" : "") + (o.k ? "k" : "") + (o.x ? "x" : "") + (o.d ? "d" : "") + (o.a ? "p" : "") + (o.t ? "t" : "");
   const pr = (o.p || []).map(([id, q, px]) => escC(id) + ":" + q + (px != null ? ":" + px : "")).join(",");
   const ra = PRE_RADIOS.map(n => { const l = [...document.querySelectorAll(`input[name="${n}"]`)]; const i = l.findIndex(x => x.value === (o.r || {})[n]); return i < 0 ? "" : i; }).join("");
   const co = PRE_COCHES.map(id => (o.c || []).includes(id) ? 1 : 0).join("").replace(/0+$/, "");
@@ -2098,7 +2100,7 @@ function lienCourt(o) {
 function lireCourt(s) {
   const t = s.split("!"); if (t[0] !== "3") throw new Error("format");
   const fl = t[1] || "", o = {u: fl.includes("u") ? 1 : 0, p: [], v: {}, c: [], r: {}};
-  if (fl.includes("k")) o.k = 1; if (fl.includes("x")) o.x = 1; if (fl.includes("d")) o.d = 1; if (fl.includes("p")) o.a = 1;
+  if (fl.includes("k")) o.k = 1; if (fl.includes("x")) o.x = 1; if (fl.includes("d")) o.d = 1; if (fl.includes("p")) o.a = 1; if (fl.includes("t")) o.t = 1;
   (t[2] || "").split(",").filter(Boolean).forEach(x => { const [id, q, px] = x.split(":"); o.p.push(px ? [unescC(id), +q, +px] : [unescC(id), +q]); });
   PRE_RADIOS.forEach((n, i) => { const k = (t[3] || "")[i]; if (k === undefined || k === "") return; const el = document.querySelectorAll(`input[name="${n}"]`)[+k]; if (el) o.r[n] = el.value; });
   PRE_COCHES.forEach((id, i) => { if ((t[4] || "")[i] === "1") o.c.push(id); });
@@ -2115,6 +2117,7 @@ function etatPrerempli() {
   if ($("proSansExp") && $("proSansExp").checked) o.x = 1;
   if ($("proPetites") && $("proPetites").checked) o.d = 1;
   if ($("proSansAc") && $("proSansAc").checked) o.a = 1;
+  if ($("proPayTot") && $("proPayTot").checked) o.t = 1;
   return o;
 }
 function appliquerPrerempli(o) {
@@ -2139,6 +2142,7 @@ if (estPre()) {
     PRE_SE = o.x === 1;
     PRE_SA = o.a === 1;
     PRE_PP = o.d === 1;
+    PRE_PT = o.t === 1; if (PRE_PT) payChoix = "total";
     { const pp = (o.p || []).filter(x => x.length > 2 && x[2] > 0 && prodById(x[0])); PRE_PRIX = pp.length ? Object.fromEntries(pp.map(([id, q, px]) => [id, {q, prix: px}])) : null; }
     try { PRODUITS.forEach(p => { const el = $("p-" + p.id); if (el && el._label) el._label(); }); } catch (e) {}
     const manquants = appliquerPrerempli(o);
@@ -2359,7 +2363,7 @@ function activerPro(defiler) {
   $("proWa").addEventListener("click", () => { PRO_AUTO = true; try { $("proCreer").onclick(); } finally { PRO_AUTO = false; } carnetAjouter(); });
   // Brouillon du Mode équipe : gardé sur ce téléphone, restauré si la page se recharge (mise à jour de la page, appel…).
   const BROU = "ym-brouillon-equipe";
-  const brouEcrire = () => { try { localStorage.setItem(BROU, JSON.stringify({t: Date.now(), o: etatPrerempli(), pp: $("proPetites").checked, se: $("proSansExp").checked, sa: $("proSansAc").checked, kc: $("proConnu").checked, tc: $("proTotal").value})); } catch (e) {} };
+  const brouEcrire = () => { try { localStorage.setItem(BROU, JSON.stringify({t: Date.now(), o: etatPrerempli(), pp: $("proPetites").checked, se: $("proSansExp").checked, sa: $("proSansAc").checked, kc: $("proConnu").checked, tc: $("proTotal").value, pt: $("proPayTot").checked})); } catch (e) {} };
   let BROU_T = 0;
   ["input", "change", "click"].forEach(t => $("f").addEventListener(t, e => { if (e.target && e.target.closest && e.target.closest("#proBox")) return; clearTimeout(BROU_T); BROU_T = setTimeout(brouEcrire, 400); }));
   const brouFini = () => { clearTimeout(BROU_T); try { localStorage.removeItem(BROU); } catch (e) {} };
@@ -2368,7 +2372,7 @@ function activerPro(defiler) {
     const b = JSON.parse(localStorage.getItem(BROU) || "null");
     const vide = !PRODUITS.some(p => qty[p.id] > 0) && !$("nom").value && !$("tel").value;
     if (b && b.o && Date.now() - b.t < 6 * 3600e3 && vide && ((b.o.p || []).length || (b.o.v || {}).nom || (b.o.v || {}).tel)) {
-      $("proPetites").checked = !!b.pp; $("proSansExp").checked = !!b.se; $("proSansAc").checked = !!b.sa; $("proConnu").checked = !!b.kc; $("proTotal").value = b.tc || "";
+      $("proPetites").checked = !!b.pp; $("proSansExp").checked = !!b.se; $("proSansAc").checked = !!b.sa; $("proConnu").checked = !!b.kc; $("proTotal").value = b.tc || ""; $("proPayTot").checked = !!b.pt; if (b.pt) payChoix = "total";
       appliquerPrerempli(b.o);
       try { PRODUITS.forEach(p => { const el = $("p-" + p.id); if (el && el._label) el._label(); }); update(); renderCal(); renderSlots(); } catch (e) {}
       $("proCarnetInfo").textContent = "Votre saisie en cours a été retrouvée (" + ((b.o.v || {}).nom || "client sans nom") + "). Touchez « Nouveau client : vider les coordonnées » pour repartir de zéro.";
@@ -2386,6 +2390,7 @@ function activerPro(defiler) {
   $("proPetites").addEventListener("change", () => { try { PRODUITS.forEach(p => { const el = $("p-" + p.id); if (!el) return; el._label(); if (!petites() && !Number.isInteger(qty[p.id])) el._set(Math.ceil(qty[p.id])); else if (aLaPiece(p) && qty[p.id] > 0) el._set(qty[p.id]); }); update(); } catch (e) {} });
   $("proSansExp").addEventListener("change", () => { try { update(); renderCal(); renderSlots(); } catch (e) {} });
   $("proSansAc").addEventListener("change", () => { try { update(); } catch (e) {} });
+  $("proPayTot").addEventListener("change", () => { payChoix = $("proPayTot").checked ? "total" : "acompte"; try { update(); } catch (e) {} if (!$("proRes").hidden) { PRO_AUTO = true; try { $("proCreer").onclick(); } finally { PRO_AUTO = false; } } clearTimeout(BROU_T); BROU_T = setTimeout(brouEcrire, 400); });
   $("proTotal").addEventListener("input", () => {
     try { update(); } catch (e) {}
     const cv = prixConv(), i = $("proPrixInfo");
@@ -2773,7 +2778,9 @@ const VOIX_FIN = "C'est tout bon. Choisissez maintenant comment vous payez l'aco
 // Paiement de l'acompte AVANT l'envoi (Mariette 29/11/2026) : dès que le client choisit Wave ou Orange Money,
 // le montant et le bouton de paiement s'affichent sous le choix.
 // 03/12 (Mariette) : hors express, le client choisit de payer l'acompte ou la totalité tout de suite ; QR Wave pour payer depuis un autre appareil.
-var payChoix = "acompte";
+// Paiement total imposé (Mariette 09/12/2026) : case du Mode équipe / drapeau « t » du lien court ; le client ne voit que le total à payer.
+var payChoix = PRE_PT ? "total" : "acompte";
+function payTotImpose() { const c = document.getElementById("proPayTot"); return PRE_PT || !!(c && c.checked); }
 function estExpress(d) { return !!(d && (d.pct || d.code === "express")); }
 function montantAcompte(d) { const est = estimation(d); const tout = estExpress(d) || payChoix === "total"; return {tout, montant: Math.ceil((tout ? est.total : est.total / 2) / 100) * 100}; }
 function majPayTout(d, peut) {
@@ -2789,7 +2796,7 @@ function majPayTout(d, peut) {
   const xp = estExpress(d), totalArr = Math.ceil(estimation(d).total / 100) * 100, acArr = Math.ceil(estimation(d).total / 2 / 100) * 100;
   const cle = choix + montant + tout + payChoix; if (box._cle === cle && !box.hidden) return; box._cle = cle;
   const quoi = xp ? "le paiement total (commande express)" : tout ? "la totalité de votre commande" : "l'acompte (50 % des produits)";
-  const choixHtml = xp ? "" : `<div class="seg" role="radiogroup" aria-label="Combien payez-vous maintenant ?" style="margin:4px 0 8px">
+  const choixHtml = xp || payTotImpose() ? "" : `<div class="seg" role="radiogroup" aria-label="Combien payez-vous maintenant ?" style="margin:4px 0 8px">
       <input type="radio" name="payChoix" id="pc-ac" value="acompte"${payChoix !== "total" ? " checked" : ""}><label for="pc-ac">Acompte 50 % : ${fmt(acArr)} FCFA</label>
       <input type="radio" name="payChoix" id="pc-tot" value="total"${payChoix === "total" ? " checked" : ""}><label for="pc-tot">Tout payer : ${fmt(totalArr)} FCFA</label></div>
     <p class="hint" style="margin:0 0 6px;text-align:left">${payChoix === "total" ? "Tout est réglé : vous n'aurez plus rien à payer pour vos produits." : "Le solde se règle avant le départ du livreur (ou avant le retrait)."}</p>`;
