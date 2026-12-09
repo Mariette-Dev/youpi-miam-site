@@ -711,6 +711,8 @@ td:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
             <p id="proMelInfo" class="hint" hidden></p>
             <label class="proConnu"><input type="checkbox" id="proSansExp"> Sans frais express (geste commercial) : pas de supplément express, acompte de 50 %. Les places disponibles ne changent pas.</label>
             <label class="proConnu"><input type="checkbox" id="proSansAc"> Paiement à la remise (sans acompte) : le client paie toute la commande quand nous la lui remettons. Ex. une collègue livrée au bureau</label>
+            <label class="proConnu proPrixL">Prix total convenu des produits (facultatif) : <input type="text" inputmode="numeric" id="proTotal" placeholder="ex. 34000" autocomplete="off"> FCFA. Il est réparti sur chaque produit : le client voit seulement ce total, sans ligne en plus (ex. emballage individuel compris).</label>
+            <p id="proPrixInfo" class="hint" hidden></p>
             <button type="button" class="btn sm" id="proCreer">Créer le lien pour le client</button>
             <div id="proRes" hidden>
               <input type="text" id="proLien" readonly aria-label="Lien pré-rempli pour le client">
@@ -990,7 +992,22 @@ const minPiece = p => melange() ? Math.min(MELANGE_MIN, p.lot) : p.lot;
 const minBox = p => p.min || 0;
 const prixPiece = p => p.prix / p.lot;
 const piecesOf = p => aLaPiece(p) ? qty[p.id] : qty[p.id] * (p.lot || p.pieces || 0);
-const prixOf = p => aLaPiece(p) ? Math.ceil(qty[p.id] * prixPiece(p) / 50) * 50 : qty[p.id] * p.prix;
+const prixBase = p => aLaPiece(p) ? Math.ceil(qty[p.id] * prixPiece(p) / 50) * 50 : qty[p.id] * p.prix;
+// Prix total convenu (Mariette 09/12/2026) : en Mode équipe, un total négocié (ex. emballage individuel compris) est réparti
+// sur chaque produit au prorata ; le client ne voit aucune ligne en plus. Transmis par le lien court (id:qte:prix).
+let PRE_PRIX = null;
+function prixConv() {
+  if (PRE_PRIX) return PRE_PRIX;
+  const el = document.getElementById("proTotal"), bx = document.getElementById("proBox");
+  const t = el && bx && !bx.hidden ? +String(el.value).replace(/\D/g, "") : 0;
+  if (!t) return null;
+  const ch = PRODUITS.filter(p => qty[p.id] > 0), base = ch.reduce((a, p) => a + prixBase(p), 0);
+  if (!base) return null;
+  const o = {}; let reste = t;
+  ch.forEach((p, i) => { const v = i === ch.length - 1 ? reste : Math.round(prixBase(p) * t / base / 5) * 5; o[p.id] = {q: qty[p.id], prix: v}; reste -= v; });
+  return o;
+}
+const prixOf = p => { const o = prixConv(), c = o && o[p.id]; return c && c.q === qty[p.id] ? c.prix : prixBase(p); };
 const plural = (n, w) => n > 1 && !/[sx]$/.test(w) ? w + "s" : w;
 // Petites portions (geste commercial, Mariette 21/11/2026) : demi-lot / demi-pack, Mode équipe ou lien pré-rempli (d:1) seulement.
 let PRE_PP = false;
@@ -2070,7 +2087,7 @@ const escC = s => encodeURIComponent(String(s)).replace(/[!'()*~._]/g, c => "%" 
 const unescC = s => decodeURIComponent(String(s).replace(/\+/g, " "));
 function lienCourt(o) {
   const fl = (o.u ? "u" : "") + (o.k ? "k" : "") + (o.x ? "x" : "") + (o.d ? "d" : "") + (o.a ? "p" : "");
-  const pr = (o.p || []).map(([id, q]) => escC(id) + ":" + q).join(",");
+  const pr = (o.p || []).map(([id, q, px]) => escC(id) + ":" + q + (px != null ? ":" + px : "")).join(",");
   const ra = PRE_RADIOS.map(n => { const l = [...document.querySelectorAll(`input[name="${n}"]`)]; const i = l.findIndex(x => x.value === (o.r || {})[n]); return i < 0 ? "" : i; }).join("");
   const co = PRE_COCHES.map(id => (o.c || []).includes(id) ? 1 : 0).join("").replace(/0+$/, "");
   const vals = PRE_VALEURS.map(id => { let v = (o.v || {})[id] || ""; if (id === "date") v = v.replace(/-/g, ""); if (id === "heure") v = v.replace(/:00$/, ""); return escC(v); });
@@ -2082,14 +2099,15 @@ function lireCourt(s) {
   const t = s.split("!"); if (t[0] !== "3") throw new Error("format");
   const fl = t[1] || "", o = {u: fl.includes("u") ? 1 : 0, p: [], v: {}, c: [], r: {}};
   if (fl.includes("k")) o.k = 1; if (fl.includes("x")) o.x = 1; if (fl.includes("d")) o.d = 1; if (fl.includes("p")) o.a = 1;
-  (t[2] || "").split(",").filter(Boolean).forEach(x => { const [id, q] = x.split(":"); o.p.push([unescC(id), +q]); });
+  (t[2] || "").split(",").filter(Boolean).forEach(x => { const [id, q, px] = x.split(":"); o.p.push(px ? [unescC(id), +q, +px] : [unescC(id), +q]); });
   PRE_RADIOS.forEach((n, i) => { const k = (t[3] || "")[i]; if (k === undefined || k === "") return; const el = document.querySelectorAll(`input[name="${n}"]`)[+k]; if (el) o.r[n] = el.value; });
   PRE_COCHES.forEach((id, i) => { if ((t[4] || "")[i] === "1") o.c.push(id); });
   PRE_VALEURS.forEach((id, i) => { let v = unescC(t[5 + i] || ""); if (!v) return; if (id === "date" && /^\d{8}$/.test(v)) v = v.slice(0, 4) + "-" + v.slice(4, 6) + "-" + v.slice(6); if (id === "heure" && /^\d{1,2}$/.test(v)) v = v.padStart(2, "0") + ":00"; o.v[id] = v; });
   return o;
 }
 function etatPrerempli() {
-  const o = {u: PAR_PIECE ? 1 : 0, p: PRODUITS.filter(p => qty[p.id] > 0).map(p => [p.id, qty[p.id]]), v: {}, c: [], r: {}};
+  const cv = prixConv();
+  const o = {u: PAR_PIECE ? 1 : 0, p: PRODUITS.filter(p => qty[p.id] > 0).map(p => { const c = cv && cv[p.id]; return c && c.q === qty[p.id] && c.prix !== prixBase(p) ? [p.id, qty[p.id], c.prix] : [p.id, qty[p.id]]; }), v: {}, c: [], r: {}};
   PRE_VALEURS.forEach(id => { const el = $(id); if (el && el.value.trim()) o.v[id] = el.value.trim(); });
   PRE_COCHES.forEach(id => { if ($(id) && $(id).checked) o.c.push(id); });
   PRE_RADIOS.forEach(n => { try { o.r[n] = radio(n); } catch (e) {} });
@@ -2121,6 +2139,7 @@ if (estPre()) {
     PRE_SE = o.x === 1;
     PRE_SA = o.a === 1;
     PRE_PP = o.d === 1;
+    { const pp = (o.p || []).filter(x => x.length > 2 && x[2] > 0 && prodById(x[0])); PRE_PRIX = pp.length ? Object.fromEntries(pp.map(([id, q, px]) => [id, {q, prix: px}])) : null; }
     try { PRODUITS.forEach(p => { const el = $("p-" + p.id); if (el && el._label) el._label(); }); } catch (e) {}
     const manquants = appliquerPrerempli(o);
     const n = document.createElement("div"); n.className = "preNote preGrand"; n.setAttribute("role", "status");
@@ -2340,7 +2359,7 @@ function activerPro(defiler) {
   $("proWa").addEventListener("click", () => { PRO_AUTO = true; try { $("proCreer").onclick(); } finally { PRO_AUTO = false; } carnetAjouter(); });
   // Brouillon du Mode équipe : gardé sur ce téléphone, restauré si la page se recharge (mise à jour de la page, appel…).
   const BROU = "ym-brouillon-equipe";
-  const brouEcrire = () => { try { localStorage.setItem(BROU, JSON.stringify({t: Date.now(), o: etatPrerempli(), pp: $("proPetites").checked, se: $("proSansExp").checked, sa: $("proSansAc").checked, kc: $("proConnu").checked})); } catch (e) {} };
+  const brouEcrire = () => { try { localStorage.setItem(BROU, JSON.stringify({t: Date.now(), o: etatPrerempli(), pp: $("proPetites").checked, se: $("proSansExp").checked, sa: $("proSansAc").checked, kc: $("proConnu").checked, tc: $("proTotal").value})); } catch (e) {} };
   let BROU_T = 0;
   ["input", "change", "click"].forEach(t => $("f").addEventListener(t, e => { if (e.target && e.target.closest && e.target.closest("#proBox")) return; clearTimeout(BROU_T); BROU_T = setTimeout(brouEcrire, 400); }));
   const brouFini = () => { clearTimeout(BROU_T); try { localStorage.removeItem(BROU); } catch (e) {} };
@@ -2349,7 +2368,7 @@ function activerPro(defiler) {
     const b = JSON.parse(localStorage.getItem(BROU) || "null");
     const vide = !PRODUITS.some(p => qty[p.id] > 0) && !$("nom").value && !$("tel").value;
     if (b && b.o && Date.now() - b.t < 6 * 3600e3 && vide && ((b.o.p || []).length || (b.o.v || {}).nom || (b.o.v || {}).tel)) {
-      $("proPetites").checked = !!b.pp; $("proSansExp").checked = !!b.se; $("proSansAc").checked = !!b.sa; $("proConnu").checked = !!b.kc;
+      $("proPetites").checked = !!b.pp; $("proSansExp").checked = !!b.se; $("proSansAc").checked = !!b.sa; $("proConnu").checked = !!b.kc; $("proTotal").value = b.tc || "";
       appliquerPrerempli(b.o);
       try { PRODUITS.forEach(p => { const el = $("p-" + p.id); if (el && el._label) el._label(); }); update(); renderCal(); renderSlots(); } catch (e) {}
       $("proCarnetInfo").textContent = "Votre saisie en cours a été retrouvée (" + ((b.o.v || {}).nom || "client sans nom") + "). Touchez « Nouveau client : vider les coordonnées » pour repartir de zéro.";
@@ -2367,6 +2386,15 @@ function activerPro(defiler) {
   $("proPetites").addEventListener("change", () => { try { PRODUITS.forEach(p => { const el = $("p-" + p.id); if (!el) return; el._label(); if (!petites() && !Number.isInteger(qty[p.id])) el._set(Math.ceil(qty[p.id])); else if (aLaPiece(p) && qty[p.id] > 0) el._set(qty[p.id]); }); update(); } catch (e) {} });
   $("proSansExp").addEventListener("change", () => { try { update(); renderCal(); renderSlots(); } catch (e) {} });
   $("proSansAc").addEventListener("change", () => { try { update(); } catch (e) {} });
+  $("proTotal").addEventListener("input", () => {
+    try { update(); } catch (e) {}
+    const cv = prixConv(), i = $("proPrixInfo");
+    if (cv) { const base = PRODUITS.filter(p => qty[p.id] > 0).reduce((a, p) => a + prixBase(p), 0);
+      i.textContent = "Prix normal : " + fmt(base) + " FCFA. Réparti : " + PRODUITS.filter(p => cv[p.id]).map(p => p.nom + " " + fmt(cv[p.id].prix) + " FCFA").join(", ") + "."; i.hidden = false; }
+    else { i.textContent = ""; i.hidden = true; }
+    if (!$("proRes").hidden) { PRO_AUTO = true; try { $("proCreer").onclick(); } finally { PRO_AUTO = false; } }
+    clearTimeout(BROU_T); BROU_T = setTimeout(brouEcrire, 400);
+  });
   $("proCopier").onclick = async () => {
     try { await navigator.clipboard.writeText($("proLien").value); $("proCopier").textContent = "Lien copié"; }
     catch (e) { $("proLien").select(); $("proCopier").textContent = "Lien sélectionné, copiez-le"; }
